@@ -1,4 +1,4 @@
-// WebMCP browser bridge for the Casa Baia Sant'Anna website.
+// WebMCP browser bridge for the Casa Baia Sant Anna website.
 //
 // WebMCP (https://developer.chrome.com/docs/ai/webmcp) is an experimental browser
 // API (Chrome 146+) that lets websites expose structured tools to AI agents via

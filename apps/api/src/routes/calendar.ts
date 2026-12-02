@@ -191,7 +191,7 @@ export async function createBookingCalendar(bookings: Booking[], year: number, t
       margins: { left: 0.3, right: 0.3, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.25 },
     },
   });
-  details.headerFooter.oddHeader = "&L&BCASA BAIA SANT'ANNA&RReservierungen und Buchungen";
+  details.headerFooter.oddHeader = "&L&BCASA BAIA SANT ANNA&RReservierungen und Buchungen";
   details.headerFooter.oddFooter = "&LVertraulich&CStand: &D&RSeite &P von &N";
   details.columns = [
     { header: "Status", key: "status", width: 14 },
@@ -235,7 +235,7 @@ export function createBookingCalendarPdf(bookings: Booking[], year = 2027) {
   const document = new PDFDocument({
     autoFirstPage: false,
     bufferPages: true,
-    info: { Title: `Kalender ${year} – CASA BAIA SANT'ANNA`, Author: "CASA BAIA SANT'ANNA" },
+    info: { Title: `Kalender ${year} – CASA BAIA SANT ANNA`, Author: "CASA BAIA SANT ANNA" },
   });
   const chunks: Buffer[] = [];
   document.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -262,7 +262,7 @@ export function createBookingCalendarPdf(bookings: Booking[], year = 2027) {
   const holidays = calendarHolidays(year);
 
   document.fillColor(colors.text).font("Helvetica-Bold").fontSize(26).text(`Kalender ${year}`, calendarLeft, 19);
-  document.fillColor(colors.muted).font("Helvetica").fontSize(7).text("CASA BAIA SANT'ANNA", 650, 27, { width: 173, align: "right", lineBreak: false });
+  document.fillColor(colors.muted).font("Helvetica").fontSize(7).text("CASA BAIA SANT ANNA", 650, 27, { width: 173, align: "right", lineBreak: false });
   for (let month = 0; month < 12; month += 1) {
     const x = calendarLeft + month * monthWidth;
     const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

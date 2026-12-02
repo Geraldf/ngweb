@@ -5,6 +5,7 @@ import path from "node:path";
 import { createBookingRouter } from "./routes/bookings.js";
 import { createMediaRouter } from "./routes/media.js";
 import { createPricingRouter } from "./routes/pricing.js";
+import { DEFAULT_PRICING, PRICING_PERIODS, normalizePricing } from "./lib/pricing.js";
 import { createAdminRouter } from "./routes/admin.js";
 import { createCalendarRouter } from "./routes/calendar.js";
 import { createMcpRouter } from "./mcp.js";
@@ -70,7 +71,7 @@ import { readJSON } from "./lib/storage.js";
 const mcpTools: McpToolSet = {
   list_gallery_photos: {
     name: "list_gallery_photos",
-    description: "List all gallery photos displayed on the Casa Baia Sant'Anna website with their titles.",
+    description: "List all gallery photos displayed on the Casa Baia Sant Anna website with their titles.",
     inputSchema: { type: "object", properties: {}, required: [] },
     handler: async () => {
       const items = await readJSON<Array<{ id: string; title: string; placement: string; order: number }>>(indexFile, []);
@@ -109,15 +110,13 @@ const mcpTools: McpToolSet = {
   },
   get_pricing: {
     name: "get_pricing",
-    description: "Get current seasonal pricing per night and fee information.",
+    description: "Get current nightly pricing per period and fee information.",
     inputSchema: { type: "object", properties: {}, required: [] },
     handler: async () => {
-      const pricing = await readJSON<{ lowSeason: number; midSeason: number; highSeason: number }>(pricingFile, { lowSeason: 120, midSeason: 160, highSeason: 210 });
+      const pricing = normalizePricing(await readJSON<unknown>(pricingFile, DEFAULT_PRICING));
       return {
         currency: "EUR",
-        lowSeason: { nightlyRate: pricing.lowSeason, months: "November–March" },
-        midSeason: { nightlyRate: pricing.midSeason, months: "April–June, October" },
-        highSeason: { nightlyRate: pricing.highSeason, months: "July–September" },
+        periods: PRICING_PERIODS.map(({ key, label }) => ({ period: label, nightlyRate: pricing[key] })),
         cleaningFee: 150,
         laundryFeePerGuest: 25,
         minimumStayNights: MINIMUM_STAY_NIGHTS,

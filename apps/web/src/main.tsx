@@ -43,7 +43,8 @@ type MediaItem = { id: string; filename: string; title: string; mimeType: string
 type GalleryPhoto = { id: string; src: string; title: string; position?: string; className?: string };
 type BookingStatus = "requested" | "reserved" | "booked";
 type BookingRange = { arrival: string; departure: string; status: BookingStatus };
-type Pricing = { lowSeason: number; midSeason: number; highSeason: number };
+type PricingPeriodKey = "april" | "mayEarly" | "mayLate" | "june" | "july" | "august" | "septemberEarly" | "septemberLate" | "october" | "offSeason";
+type Pricing = Record<PricingPeriodKey, number>;
 type AdminBooking = BookingRange & { id: string; name: string; email: string; guests: number; message: string; createdAt: string };
 type BookingDebugEntry = { id: string; timestamp: string; operation: string; status: number | "network"; message: string };
 
@@ -99,7 +100,20 @@ const migrationImportTimeoutMs = 10 * 60_000;
 const minimumStayNights = 10;
 const cleaningFee = 150;
 const laundryFeePerGuest = 25;
-const defaultPricing: Pricing = { lowSeason: 120, midSeason: 160, highSeason: 210 };
+const defaultPricing: Pricing = { april: 120, mayEarly: 150, mayLate: 180, june: 230, july: 260, august: 275, septemberEarly: 260, septemberLate: 230, october: 180, offSeason: 90 };
+/** Pricing periods in display order. Month is 0-based (UTC). */
+const pricingPeriods: { key: PricingPeriodKey; label: string; matches: (month: number, day: number) => boolean }[] = [
+  { key: "april", label: "April", matches: (m) => m === 3 },
+  { key: "mayEarly", label: "Mai 1. – 15.", matches: (m, d) => m === 4 && d <= 15 },
+  { key: "mayLate", label: "Mai 16. – 31.", matches: (m, d) => m === 4 && d > 15 },
+  { key: "june", label: "Juni", matches: (m) => m === 5 },
+  { key: "july", label: "Juli", matches: (m) => m === 6 },
+  { key: "august", label: "August", matches: (m) => m === 7 },
+  { key: "septemberEarly", label: "Sept. 1. – 15.", matches: (m, d) => m === 8 && d <= 15 },
+  { key: "septemberLate", label: "Sept. 16. – 30.", matches: (m, d) => m === 8 && d > 15 },
+  { key: "october", label: "Oktober", matches: (m) => m === 9 },
+  { key: "offSeason", label: "November – März", matches: (m) => m >= 10 || m <= 2 },
+];
 const currentYear = new Date().getFullYear();
 const calendarExportYears = Array.from({ length: 13 }, (_, index) => currentYear - 2 + index);
 
@@ -108,8 +122,8 @@ function trackEvent(name: string, detail: Record<string, string | number> = {}) 
 }
 
 function nightlyRate(date: Date, pricing: Pricing) {
-  const month = date.getUTCMonth();
-  return month <= 2 || month === 10 || month === 11 ? pricing.lowSeason : month <= 5 || month === 9 ? pricing.midSeason : pricing.highSeason;
+  const period = pricingPeriods.find(({ matches }) => matches(date.getUTCMonth(), date.getUTCDate())) ?? pricingPeriods[pricingPeriods.length - 1];
+  return pricing[period.key];
 }
 
 function App() {
@@ -319,7 +333,7 @@ function App() {
       }
       setPricing(result as Pricing);
       setPricingDraft(result as Pricing);
-      setPricingStatus("Saisonpreise wurden gespeichert.");
+      setPricingStatus("Preise wurden gespeichert.");
     } catch (error) {
       setPricingStatus(error instanceof Error ? error.message : "Preise konnten nicht gespeichert werden.");
     } finally {
@@ -602,9 +616,9 @@ function App() {
   return (
     <>
       <header className="site-header">
-        <a className="brand" href="/#home" aria-label="CASA BAIA SANT'ANNA – Startseite">
+        <a className="brand" href="/#home" aria-label="CASA BAIA SANT ANNA – Startseite">
           <BrandMark />
-          <span className="brand-copy"><strong>CASA BAIA SANT'ANNA</strong><small>Sardegna</small></span>
+          <span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span>
         </a>
         {!isImpressum && !isDatenschutz && <a className="header-cta" href="#anfrage" onClick={() => trackEvent("cta_click", { placement: "header" })}>Verfügbarkeit prüfen</a>}
         <button className="menu-button" onClick={() => setMenuOpen(true)} aria-label="Menü öffnen">
@@ -628,7 +642,7 @@ function App() {
         <section className="legal-content">
           <div className="section-number">01 <span /></div>
           <div className="legal-details">
-            <h2>CASA BAIA SANT'ANNA</h2>
+            <h2>CASA BAIA SANT ANNA</h2>
             <div className="legal-copy">
               <p>Susanne Adrian-Fuchs &amp; Gerald Fuchs</p>
               <address>Chemnitzer Strasse 8<br />78658 Zimmern o.R.<br />Deutschland</address>
@@ -691,7 +705,7 @@ function App() {
           <div className="hero-shade" />
           <div className="hero-content">
             <p className="eyebrow">Ein Rückzugsort am Meer</p>
-            <h1>Benvenuti<br />in Sardegna</h1>
+            <h1>Benvenuti<span className="hero-subline">in der CASA BAIA SANT ANNA</span></h1>
             <a href="#entdecken" className="round-link" aria-label="Mehr entdecken"><span>Entdecken</span><b>↓</b></a>
           </div>
           <p className="hero-note">40° 42' N<br />9° 43' E</p>
@@ -702,8 +716,8 @@ function App() {
           <a href="#casa"><span>Schlafen</span><strong>2 Schlafzimmer</strong></a>
           <a href="#casa"><span>Komfort</span><strong>1 Bad · Privatpool</strong></a>
           <a href="#lage"><span>Strand</span><strong>Wenige Minuten zu Fuß</strong></a>
-          <a href="#lage"><span>Lage</span><strong>Baia Sant’Anna</strong></a>
-          <a href="#preise"><span>Preis</span><strong>Ab € {pricing.lowSeason} / Nacht</strong></a>
+          <a href="#lage"><span>Lage</span><strong>Baia Sant Anna</strong></a>
+          <a href="#preise"><span>Preis</span><strong>Ab € {Math.min(...Object.values(pricing))} / Nacht</strong></a>
         </nav>
 
         <section className="welcome" id="entdecken">
@@ -731,7 +745,7 @@ function App() {
             <div className="casa-copy">
               <p className="lead">Hier finden wir Ruhe, Entspannung und neue Energie – unser ganz persönlicher Rückzugsort, um die Seele baumeln zu lassen und den Alltag hinter uns zu lassen.</p>
               <p>Direkt am Naturschutzgebiet gelegen, bietet unser Ferienhaus einen atemberaubenden Panoramablick über die sardische Landschaft bis hin zu den Bergen. Umgeben von der immergrünen, duftenden Macchia erleben wir abends spektakuläre Sonnenuntergänge, die den Himmel in warmen Farben erstrahlen lassen.</p>
-              <p>Von unserem Haus aus erreichen Sie den wunderschönen Sandstrand Porto Ainu bequem zu Fuß. Ein malerischer Küstenweg führt von dort, vorbei an einer Strandbar und durch einen duftenden Pinienwald, weiter zu den Stränden Sant’Anna, Sa Capannizza und Budoni – ein Paradies für Spaziergänger und Naturliebhaber.</p>
+              <p>Von unserem Haus aus erreichen Sie den wunderschönen Sandstrand Porto Ainu bequem zu Fuß. Ein malerischer Küstenweg führt von dort, vorbei an einer Strandbar und durch einen duftenden Pinienwald, weiter zu den Stränden Sant Anna, Sa Capannizza und Budoni – ein Paradies für Spaziergänger und Naturliebhaber.</p>
             </div>
           </div>
 
@@ -805,7 +819,7 @@ function App() {
               <h2 id="location-title">Zwischen Meer<br /><em>und Macchia.</em></h2>
             </div>
             <div className="location-lead">
-              <p>Die Casa liegt in Baia Sant’Anna, einem kleinen, ruhigen Ort im Nordosten Sardiniens – als letztes Haus der Straße direkt an einem Naturschutzgebiet, mit weitem, unverbautem Blick in die ursprüngliche Landschaft.</p>
+              <p>Die Casa liegt in Baia Sant Anna, einem kleinen, ruhigen Ort im Nordosten Sardiniens – als letztes Haus der Straße direkt an einem Naturschutzgebiet, mit weitem, unverbautem Blick in die ursprüngliche Landschaft.</p>
               <p>Strand und Meer erreichen Sie in wenigen Minuten zu Fuß. Weitere traumhafte Strände und Ausflugsziele liegen ganz in der Nähe.</p>
             </div>
           </div>
@@ -814,18 +828,18 @@ function App() {
             <article>
               <span>01</span>
               <h3>Alles in der Nähe</h3>
-              <p>Baia Sant’Anna grenzt an Tanaunella und gehört zur Gemeinde Budoni. Dort finden Sie alles für den täglichen Bedarf: Supermärkte, Bäckereien, Metzgereien, Apotheken, Ärzte, Banken, Geschäfte und eine große Auswahl an Restaurants.</p>
+              <p>Baia Sant Anna grenzt an Tanaunella und gehört zur Gemeinde Budoni. Dort finden Sie alles für den täglichen Bedarf: Supermärkte, Bäckereien, Metzgereien, Apotheken, Ärzte, Banken, Geschäfte und eine große Auswahl an Restaurants.</p>
             </article>
             <article>
               <span>02</span>
               <h3>Gut erreichbar</h3>
-              <p>Die Küstenstraße SS125 führt direkt an Baia Sant’Anna vorbei und verbindet den Nordosten mit vielen sehenswerten Orten der Insel. Vom Hafen oder Flughafen Olbia erreichen Sie die Casa über die SS125 oder SS131 in etwa 30 bis 35 Minuten.</p>
+              <p>Die Küstenstraße SS125 führt direkt an Baia Sant Anna vorbei und verbindet den Nordosten mit vielen sehenswerten Orten der Insel. Vom Hafen oder Flughafen Olbia erreichen Sie die Casa über die SS125 oder SS131 in etwa 30 bis 35 Minuten.</p>
             </article>
           </div>
 
           <figure className="location-map">
             <a className="location-map-link" href={googleMapsUrl} target="_blank" rel="noreferrer" aria-label="Position der Casa in Google Maps öffnen" onClick={() => trackEvent("map_click")}>
-              <img src={locationMapImage} alt="Illustrierte Lagekarte der CASA BAIA SANT'ANNA bei den Koordinaten 40.6855258 Nord und 9.7383962 Ost" loading="lazy" />
+              <img src={locationMapImage} alt="Illustrierte Lagekarte der CASA BAIA SANT ANNA bei den Koordinaten 40.6855258 Nord und 9.7383962 Ost" loading="lazy" />
             </a>
             <figcaption>
               <div><span>Exakte Position</span><strong>40.6855258 N · 9.7383962 E</strong></div>
@@ -854,9 +868,7 @@ function App() {
             <p>Die Casa bietet Platz für bis zu vier Personen. Wählen Sie Ihren Reisezeitraum und senden Sie uns direkt Ihre unverbindliche Buchungsanfrage.</p>
           </div>
           <div className="rate-grid">
-            <article><small>November – März</small><h3>€ {pricing.lowSeason}</h3><p>pro Nacht · Nebensaison</p></article>
-            <article><small>April – Juni · Oktober</small><h3>€ {pricing.midSeason}</h3><p>pro Nacht · Zwischensaison</p></article>
-            <article><small>Juli – September</small><h3>€ {pricing.highSeason}</h3><p>pro Nacht · Hauptsaison</p></article>
+            {pricingPeriods.map(({ key, label }) => <article key={key}><small>{label}</small><h3>€ {pricing[key]}</h3><p>pro Nacht</p></article>)}
           </div>
           <p className="price-note">Mindestaufenthalt 10 Nächte · Endreinigung € 150 · Wäschepaket € 25 pro Person · Die Übernachtungspreise gelten für das gesamte Haus.</p>
           <div className="booking-calendar" aria-labelledby="calendar-title">
@@ -993,14 +1005,12 @@ function App() {
           </div>}
           {managerSection === "pricing" && <form className="pricing-manager" onSubmit={savePricingSettings}>
             <div>
-              <p className="eyebrow">Saisonpreise</p>
+              <p className="eyebrow">Preise pro Zeitraum</p>
               <h3>Preis pro Nacht bearbeiten</h3>
-              <p>Die Saisonzeiträume bleiben fest. Gespeicherte Preise werden sofort auf der Website und in der Preiskalkulation verwendet.</p>
+              <p>Die Zeiträume bleiben fest. Gespeicherte Preise werden sofort auf der Website und in der Preiskalkulation verwendet.</p>
             </div>
             <div className="pricing-fields">
-              <label>November – März<input type="number" min="1" max="10000" step="1" value={pricingDraft.lowSeason} onChange={(event) => setPricingDraft((current) => ({ ...current, lowSeason: Number(event.target.value) }))} required /><span>€ pro Nacht · Nebensaison</span></label>
-              <label>April – Juni · Oktober<input type="number" min="1" max="10000" step="1" value={pricingDraft.midSeason} onChange={(event) => setPricingDraft((current) => ({ ...current, midSeason: Number(event.target.value) }))} required /><span>€ pro Nacht · Zwischensaison</span></label>
-              <label>Juli – September<input type="number" min="1" max="10000" step="1" value={pricingDraft.highSeason} onChange={(event) => setPricingDraft((current) => ({ ...current, highSeason: Number(event.target.value) }))} required /><span>€ pro Nacht · Hauptsaison</span></label>
+              {pricingPeriods.map(({ key, label }) => <label key={key}>{label}<input type="number" min="1" max="10000" step="1" value={pricingDraft[key]} onChange={(event) => setPricingDraft((current) => ({ ...current, [key]: Number(event.target.value) }))} required /><span>€ pro Nacht</span></label>)}
             </div>
             <button type="submit" disabled={adminBusy}>{adminBusy ? "Wird gespeichert …" : "Preise speichern"}</button>
             {pricingStatus && <p className="pricing-status" role="status">{pricingStatus}</p>}
@@ -1026,7 +1036,7 @@ function App() {
         </>}
       </div>}
 
-      <footer><a className="brand footer-brand" href="/#home"><BrandMark /><span className="brand-copy"><strong>CASA BAIA SANT'ANNA</strong><small>Sardegna</small></span></a><p>© 2026 CASA BAIA SANT'ANNA</p><p>Version {webPackage.version}</p><p><a href="/impressum">Impressum</a> &nbsp; · &nbsp; <a href="/datenschutz">Datenschutz</a></p></footer>
+      <footer><a className="brand footer-brand" href="/#home"><BrandMark /><span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span></a><p>© 2026 CASA BAIA SANT ANNA</p><p>Version {webPackage.version}</p><p><a href="/impressum">Impressum</a> &nbsp; · &nbsp; <a href="/datenschutz">Datenschutz</a></p></footer>
     </>
   );
 }
