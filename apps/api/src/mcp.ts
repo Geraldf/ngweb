@@ -1,4 +1,4 @@
-// MCP (Model Context Protocol) server for the Casa Baia Sant'Anna website.
+// MCP (Model Context Protocol) server for the Casa Baia Sant Anna website.
 // Lets AI agents discover and call site tools via JSON-RPC 2.0 over HTTP.
 // The browser bridge on the client registers these same tools with document.modelContext
 // so WebMCP-capable browsers can invoke them directly on behalf of the visitor.

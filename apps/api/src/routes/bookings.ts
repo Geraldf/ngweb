@@ -10,7 +10,7 @@ import type { Booking, BookingFields } from "../types.js";
  *
  * Public booking requests are unauthenticated — this floor keeps the calendar
  * data file free of absurdly short spam entries and matches the house policy
- * (Casa Baia Sant'Anna requires a 10-night minimum stay).
+ * (Casa Baia Sant Anna requires a 10-night minimum stay).
  */
 const MINIMUM_STAY_NIGHTS = 10;
 

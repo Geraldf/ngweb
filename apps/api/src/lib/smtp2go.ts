@@ -98,8 +98,8 @@ export function buildBookingConfirmationEmail(
   const de = lang === "de";
 
   const subject = de
-    ? `Buchungsanfrage #${b.id.slice(0, 8)} — Casa Baia Sant'Anna`
-    : `Booking request #${b.id.slice(0, 8)} — Casa Baia Sant'Anna`;
+    ? `Buchungsanfrage #${b.id.slice(0, 8)} — Casa Baia Sant Anna`
+    : `Booking request #${b.id.slice(0, 8)} — Casa Baia Sant Anna`;
 
   const textBody = [
     (de ? `Sehr geehrte(r) ${b.name},` : `Dear ${b.name},`),
@@ -151,7 +151,7 @@ export function buildBookingConfirmationEmail(
     ${b.message ? `<tr><td>${de ? "Ihre Nachricht" : "Your message"}</td><td>${b.message.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</td></tr>` : ""}
   </table>
 </div>
-<div class="footer">Casa Baia Sant'Anna — ${de ? "Wir freuen uns über Ihr Interesse and unserem Casa!" : "We look forward to your stay!"}</div>
+<div class="footer">Casa Baia Sant Anna — ${de ? "Wir freuen uns über Ihr Interesse and unserem Casa!" : "We look forward to your stay!"}</div>
 </body>
 </html>`.trim();
 
@@ -168,7 +168,7 @@ export function buildAdminNotificationEmail(
   const subject = `[INTERN] Neue Buchungsanfrage #${b.id.slice(0, 8)} — ${b.arrival} bis ${b.departure}`;
 
   const textBody = [
-    "Neue Buchungsanfrage für Casa Baia Sant'Anna.",
+    "Neue Buchungsanfrage für Casa Baia Sant Anna.",
     "",
     `Ref: ${b.id}`,
     `Name: ${b.name}`,
@@ -213,7 +213,7 @@ export function buildAdminNotificationEmail(
     ${b.message ? `<tr><td>Nachricht</td><td>${b.message.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</td></tr>` : ""}
   </table>
 </div>
-<div class="footer">Casa Baia Sant'Anna — Bitte buchen oder ablehnen.</div>
+<div class="footer">Casa Baia Sant Anna — Bitte buchen oder ablehnen.</div>
 </body>
 </html>`.trim();
 

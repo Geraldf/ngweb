@@ -21,4 +21,5 @@ export type Booking = {
 };
 
 export type BookingFields = Omit<Booking, "id" | "createdAt">;
-export type Pricing = { lowSeason: number; midSeason: number; highSeason: number };
+export type PricingPeriodKey = "april" | "mayEarly" | "mayLate" | "june" | "july" | "august" | "septemberEarly" | "septemberLate" | "october" | "offSeason";
+export type Pricing = Record<PricingPeriodKey, number>;
