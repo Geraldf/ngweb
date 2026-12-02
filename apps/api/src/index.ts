@@ -27,17 +27,23 @@ const bookingsFile = path.join(dataDirectory, "bookings.json");
 const pricingFile = path.join(dataDirectory, "pricing.json");
 const calendarTemplateFile = path.resolve(import.meta.dirname, "../assets/kalender-2027-template.xlsx");
 
-const allowedOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
+const allowedOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map((value) => value.trim());
 const localhostOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
+const isOriginAllowed = (origin: string) => allowedOrigins.includes(origin) || localhostOrigins.includes(origin);
+
+// Browsers attach an Origin header to module scripts and fonts, so an unlisted
+// domain must not break static assets. Only the API surface rejects it.
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+  const isApiRequest = request.path.startsWith("/api") || request.path.startsWith("/mcp");
+  if (origin && isApiRequest && !isOriginAllowed(origin)) {
+    response.status(403).json({ message: `Origin ${origin} not allowed by CORS` });
+    return;
+  }
+  next();
+});
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    const allowed = allowedOrigin.split(",").map((value) => value.trim());
-    if (allowed.includes(origin) || localhostOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    callback(new Error(`Origin ${origin} not allowed by CORS`));
-  },
+  origin: (origin, callback) => callback(null, !origin || isOriginAllowed(origin)),
 }));
 
 app.use(express.json({ limit: "500mb" }));
