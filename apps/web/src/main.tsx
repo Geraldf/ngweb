@@ -48,6 +48,15 @@ type Pricing = Record<PricingPeriodKey, number>;
 type AdminBooking = BookingRange & { id: string; name: string; email: string; guests: number; message: string; createdAt: string };
 type BookingDebugEntry = { id: string; timestamp: string; operation: string; status: number | "network"; message: string };
 
+/** Practical notes shown below the prices ("Gut zu wissen"). Icons are 24×24 stroke paths. */
+const houseRules = [
+  { title: "Maximale Belegung", text: "Platz für bis zu 4 Personen.", icon: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4" /><path d="M18.5 14.4c1.8.8 3 2.8 3 5.6" /></> },
+  { title: "Kinder", text: "Aufgrund des privaten Pools und der besonderen Gegebenheiten ist die Unterkunft für Kinder ab 6 Jahren geeignet.", icon: <><circle cx="12" cy="12" r="9" /><path d="M9 10h.01M15 10h.01" /><path d="M9 15c1.6 1.4 4.4 1.4 6 0" /><path d="M12 3c-1.5 1.2-1.5 3 0 3.8" /></> },
+  { title: "Haustiere", text: "Wir bitten um Verständnis, dass Haustiere leider nicht erlaubt sind.", icon: <><circle cx="5.5" cy="10" r="1.8" /><circle cx="9.5" cy="5.5" r="1.8" /><circle cx="14.5" cy="5.5" r="1.8" /><circle cx="18.5" cy="10" r="1.8" /><path d="M12 11c-3 0-6 4.5-6 7 0 1.7 1.3 2.5 3 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.7 0 3-.8 3-2.5 0-2.5-3-7-6-7Z" /></> },
+  { title: "Rauchen", text: "Das Rauchen ist im gesamten Haus sowie auf dem Grundstück nicht gestattet.", icon: <><path d="M3 14h13v4H3z" /><path d="M19 14v4M21.5 14v4" /><path d="M19 11c0-2 2.5-2 2.5-4.5M16.5 11c0-1.5 1.5-2 1.5-3.5" /><path d="M3 3l18 18" /></> },
+  { title: "Elektrofahrzeuge", text: "Das Laden von Elektrofahrzeugen über das hauseigene Stromnetz ist nicht gestattet.", icon: <><path d="M9 2v6M15 2v6" /><path d="M6 8h12v3a6 6 0 0 1-12 0V8Z" /><path d="M12 17v5" /></> },
+];
+
 const dayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const monthFormatter = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
 const fullDateFormatter = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -871,6 +880,13 @@ function App() {
             {pricingPeriods.map(({ key, label }) => <article key={key}><small>{label}</small><h3>€ {pricing[key]}</h3><p>pro Nacht</p></article>)}
           </div>
           <p className="price-note">Mindestaufenthalt 10 Nächte · Endreinigung € 150 · Wäschepaket € 25 pro Person · Die Übernachtungspreise gelten für das gesamte Haus.</p>
+          <section className="house-rules" aria-labelledby="house-rules-title">
+            <header><h3 id="house-rules-title">Gut zu wissen</h3><p>Ein paar Hinweise für Ihren Aufenthalt in der Casa Baia Sant Anna.</p></header>
+            <ul>
+              {houseRules.map(({ title, text, icon }) => <li key={title}><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg><strong>{title}</strong><p>{text}</p></li>)}
+            </ul>
+            <p className="house-rules-thanks">Vielen Dank für Ihr Verständnis. Wir freuen uns, Sie bei uns willkommen zu heißen!</p>
+          </section>
           <div className="booking-calendar" aria-labelledby="calendar-title">
             <div className="calendar-header">
               <div><p className="eyebrow dark">Belegungskalender</p><h3 id="calendar-title">Verfügbarkeit<br /><em>auf einen Blick.</em></h3></div>
