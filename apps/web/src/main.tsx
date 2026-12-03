@@ -105,7 +105,16 @@ function BookingMonth({ month, bookings }: { month: Date; bookings: BookingRange
 
 const apiBase = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const adminRequestTimeoutMs = 10_000;
-const migrationImportTimeoutMs = 10 * 60_000;
+// Export and import move every uploaded image, so they get far more time than
+// ordinary admin requests. The signal also covers reading the response body.
+const migrationTimeoutMs = 10 * 60_000;
+
+const migrationErrorMessage = (error: unknown, fallback: string) => {
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return "Die Übertragung hat zu lange gedauert. Bitte versuchen Sie es erneut.";
+  }
+  return error instanceof Error ? error.message : fallback;
+};
 const minimumStayNights = 10;
 const cleaningFee = 150;
 const laundryFeePerGuest = 25;
@@ -578,7 +587,9 @@ function App() {
     setMigrationBusy(true);
     setMigrationStatus("");
     try {
-      const response = await authenticatedRequest(`${apiBase}/api/admin/migration/export`);
+      const response = await authenticatedRequest(`${apiBase}/api/admin/migration/export`, {
+        signal: AbortSignal.timeout(migrationTimeoutMs),
+      });
       if (!response.ok) throw new Error((await response.json() as { message?: string }).message ?? "Export fehlgeschlagen.");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
@@ -588,7 +599,7 @@ function App() {
       URL.revokeObjectURL(url);
       setMigrationStatus("Export wurde heruntergeladen.");
     } catch (error) {
-      setMigrationStatus(error instanceof Error ? error.message : "Export fehlgeschlagen.");
+      setMigrationStatus(migrationErrorMessage(error, "Export fehlgeschlagen."));
     } finally {
       setMigrationBusy(false);
     }
@@ -608,14 +619,14 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: file,
-        signal: AbortSignal.timeout(migrationImportTimeoutMs),
+        signal: AbortSignal.timeout(migrationTimeoutMs),
       });
       const result = await response.json() as { message?: string; migrationVersion?: number; jsonFiles?: number; files?: number };
       if (!response.ok) throw new Error(result.message ?? "Import fehlgeschlagen.");
       await Promise.all([loadMedia(), loadPublicBookings(), loadAdminBookings()]);
       setMigrationStatus(`${result.message} Version ${result.migrationVersion} · ${result.jsonFiles} JSON-Dateien · ${result.files} Bilder/Dateien`);
     } catch (error) {
-      setMigrationStatus(error instanceof Error ? error.message : "Import fehlgeschlagen.");
+      setMigrationStatus(migrationErrorMessage(error, "Import fehlgeschlagen."));
     } finally {
       setMigrationBusy(false);
       event.target.value = "";
