@@ -11,6 +11,11 @@ services:
       WEB_DIST_DIR: /app/apps/web/dist
       CLIENT_ORIGIN: "${CLIENT_ORIGIN:-http://localhost}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?Set ADMIN_TOKEN to a long random secret}"
+      # Booking emails via SMTP2GO. Only variables listed here reach the
+      # container, so keep the values in .env.production and pass them on.
+      SMTP2GO_API_KEY: "${SMTP2GO_API_KEY:-}"
+      BOOKING_CONFIRMATION_FROM: "${BOOKING_CONFIRMATION_FROM:-}"
+      BOOKING_ADMIN_EMAIL: "${BOOKING_ADMIN_EMAIL:-info@casa-baia-sant-anna.com}"
     volumes:
       - media_data:/app/data/media
     init: true

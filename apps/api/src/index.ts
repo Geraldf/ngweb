@@ -163,4 +163,8 @@ app.use((error: unknown, request: express.Request, response: express.Response, _
 
 app.listen(port, "0.0.0.0", () => {
   console.log(`API listening on http://localhost:${port}`);
+  const missingMailSettings = ["SMTP2GO_API_KEY", "BOOKING_CONFIRMATION_FROM"].filter((name) => !process.env[name]?.trim());
+  if (missingMailSettings.length > 0) {
+    console.warn(`[email] ${missingMailSettings.join(" and ")} not set: booking requests are saved, but no emails are sent.`);
+  }
 });
