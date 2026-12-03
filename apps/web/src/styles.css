@@ -97,8 +97,13 @@ button { font: inherit; }
 .casa-feature { min-height: 255px; padding: 42px 8% 46px 0; border-bottom: 1px solid var(--color-border); display: grid; grid-template-columns: 48px 1fr; gap: 20px; }
 .casa-feature-image { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 16px; display: block; object-fit: contain; background: var(--color-background); }
 .casa-feature:nth-child(even) { padding-right: 0; padding-left: 8%; border-left: 1px solid var(--color-border); }
-.casa-feature-main { grid-column: 1 / -1; grid-template-columns: 48px minmax(0, 900px); padding-right: 20%; background: var(--color-background); padding-left: 4%; }
-.casa-feature-main .casa-feature-image { height: auto; }
+.casa-feature-main { grid-column: 1 / -1; background: var(--color-background); }
+/* The first feature opens with an edge-to-edge photo: the article has no side
+   padding, the text is indented by grid columns instead. */
+.casa-feature-main { grid-template-columns: 4% 68px minmax(0, 900px) minmax(20%, 1fr); column-gap: 0; padding: 0 0 46px; }
+.casa-feature-main > .feature-number { grid-column: 2; }
+.casa-feature-main > div { grid-column: 3; }
+.casa-feature-main .casa-feature-image { height: auto; max-height: 80vh; aspect-ratio: auto; margin-bottom: 22px; object-fit: cover; object-position: 50% 70%; }
 .casa-feature h3 { margin: 0 0 20px; font-family: "Italiana", serif; font-size: 34px; font-weight: 400; }
 .casa-feature p { margin: 0; color: var(--color-muted-secondary); font-size: 13px; line-height: 1.85; }
 .casa-feature p + p { margin-top: 14px; }
@@ -383,8 +388,10 @@ footer { padding: 50px 5vw; background: var(--color-primary); color: var(--color
   .casa-copy { padding-top: 0; }
   .casa-details { display: block; }
   .casa-feature, .casa-feature:nth-child(even), .casa-feature-main { min-height: 0; padding: 34px 0; border-left: 0; grid-template-columns: 38px 1fr; }
-  .casa-feature-main { padding: 34px 22px; }
   .casa-feature-image, .casa-feature-main .casa-feature-image { height: auto; margin-bottom: 8px; }
+  .casa-feature-main { padding: 0 22px 34px; column-gap: 20px; }
+  .casa-feature-main > .feature-number, .casa-feature-main > div { grid-column: auto; }
+  .casa-feature-main .casa-feature-image { width: calc(100% + 44px); max-width: none; margin: 0 -22px 14px; }
   .casa-feature h3 { font-size: 29px; }
   .gallery-section { padding: 95px 24px 100px; }
   .gallery-intro { margin-bottom: 55px; display: block; }
