@@ -712,12 +712,12 @@ function App() {
         </section>
 
         <nav className="quick-facts" aria-label="Die Casa auf einen Blick">
-          <a href="#casa"><span>Gäste</span><strong>Bis 4 Personen</strong></a>
-          <a href="#casa"><span>Schlafen</span><strong>2 Schlafzimmer</strong></a>
-          <a href="#casa"><span>Komfort</span><strong>1 Bad · Privatpool</strong></a>
-          <a href="#lage"><span>Strand</span><strong>Wenige Minuten zu Fuß</strong></a>
-          <a href="#lage"><span>Lage</span><strong>Baia Sant Anna</strong></a>
-          <a href="#preise"><span>Preis</span><strong>Ab € {Math.min(...Object.values(pricing))} / Nacht</strong></a>
+          <a href="#casa"><span>GÄSTE</span><strong>Bis 4 zu Personen</strong></a>
+          <a href="#lage"><span>SCHLAFEN</span><strong>2 Seperate Schlafzimmer</strong></a>
+          <a href="#casa"><span>HIGHLIGHT</span><strong>Privater Pool</strong></a>
+          <a href="#casa"><span>LAGE</span><strong>Budoni · Baia Sant'Anna</strong></a>
+          <a href="#lage"><span>STRAND</span><strong>Nur wenige Schritte zum Meer</strong></a>
+          <a href="#preise"><span>PREIS</span><strong>Ab € {Math.min(...Object.values(pricing))} / Nacht</strong></a>
         </nav>
 
         <section className="welcome" id="entdecken">
