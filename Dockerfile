@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
@@ -9,7 +9,7 @@ RUN npm run build
 
 
 
-FROM node:22-alpine AS production
+FROM node:24-alpine AS production
 ENV NODE_ENV=production \
     PORT=3000 \
     MEDIA_DATA_DIR=/app/data/media \
