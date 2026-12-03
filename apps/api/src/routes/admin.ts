@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, readFile, readdir, rename, rm, access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { readJSON, writeJSON, withLock } from "../lib/storage.js";
@@ -213,28 +214,49 @@ export function createAdminRouter(dataDirectory: string, bookingsFile: string): 
   });
 
   // Migration
-  router.get("/migration/export", requireAdmin, async (_request, response, next) => {
+  router.get("/migration/export", requireAdmin, async (request, response, next) => {
+    let streaming = false;
     try {
       const paths = await listDataFiles(dataDirectory);
-      const migration: MigrationPackage = {
-        migrationVersion: DATA_MIGRATION_VERSION,
-        exportedAt: new Date().toISOString(),
-        jsonFiles: [],
-        files: [],
-      };
+      // JSON files are small: read and validate them up front so a broken file
+      // still produces a proper error response instead of a truncated download.
+      const jsonFiles: MigrationPackage["jsonFiles"] = [];
+      const binaryPaths: string[] = [];
       for (const relativePath of paths) {
-        const contents = await readFile(path.join(dataDirectory, relativePath));
         if (relativePath.endsWith(".json")) {
-          migration.jsonFiles.push({ path: relativePath, data: JSON.parse(contents.toString("utf8")) as unknown });
+          const contents = await readFile(path.join(dataDirectory, relativePath), "utf8");
+          jsonFiles.push({ path: relativePath, data: JSON.parse(contents) as unknown });
         } else {
-          migration.files.push({ path: relativePath, data: contents.toString("base64") });
+          binaryPaths.push(relativePath);
         }
       }
+
       const date = new Date().toISOString().slice(0, 10);
+      response.status(200);
+      response.set("Content-Type", "application/json; charset=utf-8");
       response.set("Content-Disposition", `attachment; filename="casa-baia-migration-v${DATA_MIGRATION_VERSION}-${date}.json"`);
-      response.json(migration);
+      response.set("Cache-Control", "no-store");
+      streaming = true;
+
+      // Images are streamed one at a time so the export never has to hold the
+      // whole (potentially several hundred MB) package in memory as one string.
+      const write = async (chunk: string) => {
+        if (request.destroyed || response.destroyed) throw new Error("Client closed the migration export.");
+        if (!response.write(chunk)) await once(response, "drain");
+      };
+      await write(`{"migrationVersion":${DATA_MIGRATION_VERSION},"exportedAt":${JSON.stringify(new Date().toISOString())},"jsonFiles":${JSON.stringify(jsonFiles)},"files":[`);
+      for (const [index, relativePath] of binaryPaths.entries()) {
+        const contents = await readFile(path.join(dataDirectory, relativePath));
+        await write(`${index === 0 ? "" : ","}{"path":${JSON.stringify(relativePath)},"data":"${contents.toString("base64")}"}`);
+      }
+      response.end("]}");
     } catch (error) {
-      next(error);
+      if (!streaming) {
+        next(error);
+        return;
+      }
+      console.error("The migration export was interrupted.", error);
+      response.destroy(error instanceof Error ? error : undefined);
     }
   });
 
