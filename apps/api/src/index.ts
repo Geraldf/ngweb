@@ -1,6 +1,6 @@
 import cors from "cors";
 import dotenv from "dotenv";
-import express from "express";
+import express, { type Request } from "express";
 import path from "node:path";
 import { createBookingRouter } from "./routes/bookings.js";
 import { createMediaRouter } from "./routes/media.js";
@@ -30,21 +30,37 @@ const calendarTemplateFile = path.resolve(import.meta.dirname, "../assets/kalend
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map((value) => value.trim());
 const localhostOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
-const isOriginAllowed = (origin: string) => allowedOrigins.includes(origin) || localhostOrigins.includes(origin);
+const isListedOrigin = (origin: string) => allowedOrigins.includes(origin) || localhostOrigins.includes(origin);
+
+// The production image serves the website and the API from the same host, so
+// a request whose Origin matches the Host it was sent to is same-origin and
+// must never depend on CLIENT_ORIGIN being configured on the server.
+const isSameOrigin = (origin: string, host: string | undefined) => {
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+};
+
+const isOriginAllowed = (request: Request) => {
+  const origin = request.headers.origin;
+  return !origin || isSameOrigin(origin, request.headers.host) || isListedOrigin(origin);
+};
 
 // Browsers attach an Origin header to module scripts and fonts, so an unlisted
 // domain must not break static assets. Only the API surface rejects it.
 app.use((request, response, next) => {
-  const origin = request.headers.origin;
   const isApiRequest = request.path.startsWith("/api") || request.path.startsWith("/mcp");
-  if (origin && isApiRequest && !isOriginAllowed(origin)) {
-    response.status(403).json({ message: `Origin ${origin} not allowed by CORS` });
+  if (isApiRequest && !isOriginAllowed(request)) {
+    response.status(403).json({ message: `Origin ${request.headers.origin} not allowed by CORS` });
     return;
   }
   next();
 });
-app.use(cors({
-  origin: (origin, callback) => callback(null, !origin || isOriginAllowed(origin)),
+app.use(cors((request, callback) => {
+  callback(null, { origin: isOriginAllowed(request as Request) });
 }));
 
 app.use(express.json({ limit: "500mb" }));
