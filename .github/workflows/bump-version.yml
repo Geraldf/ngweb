@@ -1,8 +1,9 @@
 name: Bump version after merge
 
+# Runs on every push to main (a merged pull request is such a push).
+# pull_request_target is blocked by GitHub on public repositories by default.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
 
 concurrency:
@@ -15,7 +16,9 @@ permissions:
 jobs:
   bump-version:
     name: Bump patch version and create tag
-    if: github.event.pull_request.merged == true
+    # Skip the bot's own bump commit. Pushes made with GITHUB_TOKEN do not
+    # start new workflow runs anyway; this guards against loops regardless.
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore(release): bump version') }}"
     runs-on: ubuntu-latest
     steps:
       - name: Check out main
@@ -34,7 +37,7 @@ jobs:
 
       - name: Commit version and create tag
         env:
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          MERGE_SHA: ${{ github.sha }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           git config user.name "github-actions[bot]"
