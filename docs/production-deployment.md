@@ -19,8 +19,8 @@ Copy or clone this repository to `/opt/fuchsclan`, then run:
 ```sh
 cd /opt/fuchsclan
 cp .env.production.example .env.production
-# Set CLIENT_ORIGIN to the exact private URL users will open.
-docker compose --env-file .env.production -f compose.production.yaml up -d --build
+# Set CLIENT_ORIGIN, ADMIN_TOKEN and the SMTP2GO mail settings.
+docker compose --env-file .env.production -f compose.production.yaml up -d
 docker compose -f compose.production.yaml ps
 curl --fail http://127.0.0.1/api/health
 ```
@@ -29,14 +29,29 @@ Open `http://VM_PRIVATE_IP/` from the private network. If a reverse proxy provid
 
 ## Updates and rollback
 
-Before an update, back up the media volume. Then update the checked-out revision and rebuild:
+Before an update, back up the media volume. Then pull the new image and recreate the container. Always pass `--env-file .env.production`: without it Compose ignores the file, and settings such as `CLIENT_ORIGIN` or the mail key fall back to their defaults.
 
 ```sh
-docker compose -f compose.production.yaml up -d --build
+docker compose --env-file .env.production -f compose.production.yaml pull
+docker compose --env-file .env.production -f compose.production.yaml up -d
 curl --fail http://127.0.0.1/api/health
 ```
 
 To roll back, check out the previously deployed revision and run the same Compose command. The named media volume is retained. Do not run `docker compose down --volumes` unless permanent media deletion is intended.
+
+## Booking emails
+
+Booking requests send a confirmation to the guest and a notification to `BOOKING_ADMIN_EMAIL` through SMTP2GO. Set these in `.env.production`:
+
+- `SMTP2GO_API_KEY`: the SMTP2GO API key (starts with `api-`)
+- `BOOKING_CONFIRMATION_FROM`: the sender address; its domain must be a verified sender in SMTP2GO
+- `BOOKING_ADMIN_EMAIL`: who receives new requests (default `info@casa-baia-sant-anna.com`)
+
+Without them, requests are still saved but no email is sent; the API logs a warning at startup. Check delivery with:
+
+```sh
+docker compose -f compose.production.yaml logs website | grep -i email
+```
 
 ## Backup
 
