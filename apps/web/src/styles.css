@@ -278,6 +278,7 @@ footer { padding: 50px 5vw; background: var(--color-primary); color: var(--color
 .upload-button.is-busy { opacity: .65; cursor: wait; }
 .upload-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .manager-error { max-width: 1200px; margin: 0 auto 20px; padding: 13px 16px; background: #f2d9d2; color: #7e2e24; font-size: 12px; }
+.manager-notice { max-width: 1200px; margin: 0 auto 20px; padding: 13px 16px; background: #dde8ea; color: #29434b; font-size: 12px; }
 .manager-empty { max-width: 1200px; min-height: 260px; margin: 0 auto; border: 1px dashed #aaa99f; display: grid; place-content: center; gap: 8px; text-align: center; }
 .manager-empty strong { font-family: "Italiana", serif; font-size: 25px; font-weight: 400; }
 .manager-empty span { color: var(--color-muted); font-size: 12px; }
@@ -351,9 +352,12 @@ footer { padding: 50px 5vw; background: var(--color-primary); color: var(--color
 .booking-badge.is-reserved { background: #e7d9ba; color: #4a3d21; }
 .booking-badge.is-requested { background: var(--color-requested-bg); color: #29434b; }
 .booking-badge.is-booked { background: var(--color-booked); color: white; }
+.booking-badge.is-declined { background: #ece5e0; color: #87382e; }
+.admin-booking-note { margin: 10px 0 0; color: #87382e; font-size: 12px; }
 .admin-booking-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .admin-booking-actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
 .admin-booking-actions .delete-button { border-color: #87382e; background: transparent; color: #87382e; }
+.admin-booking-actions .decline-button { margin-right: auto; border-color: var(--color-primary); background: transparent; color: var(--color-primary); }
 
 @media (max-width: 800px) {
   .site-header { height: 86px; padding: 0 24px; }

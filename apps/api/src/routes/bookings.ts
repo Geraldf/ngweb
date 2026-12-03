@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readJSON, writeJSON, withLock } from "../lib/storage.js";
 import { rateLimit } from "../lib/rateLimit.js";
 import { sendEmail, buildBookingConfirmationEmail, buildAdminNotificationEmail, getAdminEmail } from "../lib/smtp2go.js";
+import { blocksCalendar, normalizedStatus } from "../lib/bookingStatus.js";
 import type { Booking, BookingFields } from "../types.js";
 
 /**
@@ -83,21 +84,10 @@ export function createBookingRouter(dataFile: string): Router {
     return bookings.some(
       (b) =>
         b.id !== ignoredId &&
-        b.status !== "requested" &&
+        blocksCalendar(b.status) &&
         fields.arrival < b.departure &&
         fields.departure > b.arrival
     );
-  }
-
-  /**
-   * Normalise a stored status value for public consumption.
-   *
-   * Unknown or missing statuses fall back to `"reserved"`. This keeps the
-   * public calendar predictable even if a migration or manual edit leaves a
-   * booking without a recognised status.
-   */
-  function normalizedStatus(status: Booking["status"]): NonNullable<Booking["status"]> {
-    return status === "booked" || status === "requested" ? status : "reserved";
   }
 
   /**
@@ -171,8 +161,9 @@ export function createBookingRouter(dataFile: string): Router {
   router.get("/", async (_request, response, next) => {
     try {
       const bookings = await readJSON<Booking[]>(dataFile, []);
+      // Declined requests are private history and never shown publicly.
       response.json(
-        bookings.map(({ arrival, departure, status }) => ({
+        bookings.filter(({ status }) => normalizedStatus(status) !== "declined").map(({ arrival, departure, status }) => ({
           arrival,
           departure,
           status: normalizedStatus(status),

@@ -226,3 +226,65 @@ export function buildAdminNotificationEmail(
 export function getAdminEmail(): string {
   return process.env.BOOKING_ADMIN_EMAIL?.trim() || "info@casa-baia-sant-anna.com";
 }
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function germanDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  return year && month && day ? `${day}.${month}.${year}` : isoDate;
+}
+
+/**
+ * Build the friendly decline email sent to a guest whose request could not
+ * be accepted.
+ */
+export function buildBookingDeclineEmail(
+  b: Pick<BookingConfirmationData, "id" | "name" | "arrival" | "departure">
+): { subject: string; textBody: string; htmlBody: string } {
+  const period = `${germanDate(b.arrival)} – ${germanDate(b.departure)}`;
+  const subject = `Ihre Anfrage für die Casa Baia Sant Anna (${period})`;
+
+  const paragraphs = [
+    `vielen Dank für Ihr Interesse an der Casa Baia Sant Anna und für Ihre Anfrage für den Zeitraum ${period}.`,
+    "Leider müssen wir Ihnen mitteilen, dass wir Ihre Anfrage für diesen Zeitraum nicht bestätigen können. Das tut uns sehr leid.",
+    `Vielleicht passt ein anderer Termin? Auf unserer Website sehen Sie im Belegungskalender jederzeit, wann das Haus noch frei ist. Über eine neue Anfrage würden wir uns sehr freuen. Bei Fragen erreichen Sie uns jederzeit unter ${getAdminEmail()}.`,
+  ];
+
+  const textBody = [
+    `Sehr geehrte(r) ${b.name},`,
+    "",
+    ...paragraphs.flatMap((paragraph) => [paragraph, ""]),
+    "Herzliche Grüße aus Sardinien",
+    "Ihr Team der Casa Baia Sant Anna",
+    "https://casa-baia-sant-anna.com",
+    "",
+    `Ref: ${b.id}`,
+  ].join("\n");
+
+  const htmlBody = `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+  .header { background: #2a3c42; color: white; padding: 20px; border-radius: 8px 8px 0 0; margin-bottom: 20px; }
+  .header h1 { margin: 0; font-size: 1.3rem; font-weight: 500; }
+  .cta { display: inline-block; margin: 8px 0 4px; padding: 10px 18px; background: #527982; color: white !important; text-decoration: none; border-radius: 4px; }
+  .footer { font-size: 0.85rem; color: #888; margin-top: 30px; padding-top: 15px; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+<div class="header"><h1>Ihre Anfrage für die Casa Baia Sant Anna</h1></div>
+<p>Sehr geehrte(r) <strong>${escapeHtml(b.name)}</strong>,</p>
+${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n")}
+<p><a class="cta" href="https://casa-baia-sant-anna.com/#anfrage">Freie Termine ansehen</a></p>
+<p>Herzliche Grüße aus Sardinien<br>Ihr Team der Casa Baia Sant Anna</p>
+<div class="footer">Ref: <code>${escapeHtml(b.id)}</code></div>
+</body>
+</html>`.trim();
+
+  return { subject, textBody, htmlBody };
+}

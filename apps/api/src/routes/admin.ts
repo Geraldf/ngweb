@@ -6,6 +6,8 @@ import path from "node:path";
 import { readJSON, writeJSON, withLock } from "../lib/storage.js";
 import { requireAdmin, MigrationError } from "../middleware/admin.js";
 import type { Booking, BookingFields } from "../types.js";
+import { blocksCalendar, normalizedStatus } from "../lib/bookingStatus.js";
+import { buildBookingDeclineEmail, sendEmail } from "../lib/smtp2go.js";
 
 const DATA_MIGRATION_VERSION = 1;
 
@@ -95,7 +97,9 @@ function bookingFields(body: Record<string, unknown>): BookingFields | undefined
   const end = new Date(`${departure}T00:00:00Z`);
   const stayNights = (end.getTime() - start.getTime()) / 86_400_000;
   const guests = Number(body.guests);
-  const status = body.status === "booked" || body.status === "reserved" ? body.status : "requested";
+  // "declined" is kept so editing a declined booking does not reopen it; the
+  // UI only sets it through the decline action, which also emails the guest.
+  const status = body.status === "booked" || body.status === "reserved" || body.status === "declined" ? body.status : "requested";
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start || stayNights < 10 ||
       typeof body.name !== "string" || !body.name.trim() || typeof body.email !== "string" || !body.email.includes("@") ||
       !Number.isInteger(guests) || guests < 1 || guests > 4) return undefined;
@@ -111,11 +115,7 @@ function bookingFields(body: Record<string, unknown>): BookingFields | undefined
 }
 
 function overlapsBooking(bookings: Booking[], fields: BookingFields, ignoredId?: string) {
-  return bookings.some((booking) => booking.id !== ignoredId && booking.status !== "requested" && fields.arrival < booking.departure && fields.departure > booking.arrival);
-}
-
-function normalizedStatus(status: Booking["status"]): NonNullable<Booking["status"]> {
-  return status === "booked" || status === "requested" ? status : "reserved";
+  return bookings.some((booking) => booking.id !== ignoredId && blocksCalendar(booking.status) && fields.arrival < booking.departure && fields.departure > booking.arrival);
 }
 
 export function createAdminRouter(dataDirectory: string, bookingsFile: string): Router {
@@ -176,7 +176,8 @@ export function createAdminRouter(dataDirectory: string, bookingsFile: string): 
         if (overlapsBooking(bookings, fields, bookings[index].id)) {
           return false;
         }
-        bookings[index] = { ...bookings[index], ...fields };
+        const { declinedAt, declineEmailSent, ...current } = bookings[index];
+        bookings[index] = { ...current, ...fields, ...(fields.status === "declined" && declinedAt ? { declinedAt, declineEmailSent } : {}) };
         await writeJSON(bookingsFile, bookings);
         return bookings[index];
       });
@@ -193,6 +194,44 @@ export function createAdminRouter(dataDirectory: string, bookingsFile: string): 
         return;
       }
       response.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Decline a request: mark it as declined and send the guest a friendly email.
+  // The status is changed even if the email fails, so the admin can still
+  // reply personally; the response says whether the email went out.
+  router.post("/bookings/:id/decline", requireAdmin, async (request, response, next) => {
+    try {
+      type DeclineResult = { error: 404 | 409 } | { booking: Booking };
+      const result = await withLock(bookingsFile, async (): Promise<DeclineResult> => {
+        const bookings = await readJSON<Booking[]>(bookingsFile, []);
+        const index = bookings.findIndex((booking) => booking.id === request.params.id);
+        if (index === -1) return { error: 404 };
+        if (normalizedStatus(bookings[index].status) !== "requested") return { error: 409 };
+        bookings[index] = { ...bookings[index], status: "declined", declinedAt: new Date().toISOString() };
+        await writeJSON(bookingsFile, bookings);
+        return { booking: bookings[index] };
+      });
+      if ("error" in result) {
+        response.status(result.error).json({
+          message: result.error === 404 ? "Buchung nicht gefunden." : "Nur angefragte Buchungen können abgesagt werden.",
+        });
+        return;
+      }
+      const email = buildBookingDeclineEmail(result.booking);
+      const sent = await sendEmail({ to: [result.booking.email], ...email });
+      if (!sent.success) console.error(`[bookings] decline email failed for ${result.booking.id}:`, sent.error);
+      const booking = await withLock(bookingsFile, async () => {
+        const bookings = await readJSON<Booking[]>(bookingsFile, []);
+        const index = bookings.findIndex((item) => item.id === result.booking.id);
+        if (index === -1) return { ...result.booking, declineEmailSent: sent.success };
+        bookings[index] = { ...bookings[index], declineEmailSent: sent.success };
+        await writeJSON(bookingsFile, bookings);
+        return bookings[index];
+      });
+      response.json({ booking, emailSent: sent.success, emailError: sent.success ? undefined : sent.error });
     } catch (error) {
       next(error);
     }
