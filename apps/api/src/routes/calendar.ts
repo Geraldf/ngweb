@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import path from "node:path";
 import { readJSON } from "../lib/storage.js";
 import { requireAdmin } from "../middleware/admin.js";
+import { normalizedStatus } from "../lib/bookingStatus.js";
 import type { Booking, Pricing } from "../types.js";
 
 const MINIMUM_STAY_NIGHTS = 10;
@@ -61,10 +62,6 @@ function calendarHolidays(year: number) {
 function calendarExportYear(value: unknown) {
   const year = Number(value ?? 2027);
   return Number.isInteger(year) && year >= 2020 && year <= 2100 ? year : undefined;
-}
-
-function normalizedStatus(status: Booking["status"]): NonNullable<Booking["status"]> {
-  return status === "booked" || status === "requested" ? status : "reserved";
 }
 
 function printableBookings(bookings: Booking[], year: number) {

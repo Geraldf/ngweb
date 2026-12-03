@@ -41,11 +41,11 @@ const destinations = [
 const activities = ["Schwimmen", "SUP", "Surfen & Kitesurfen", "Tauchen", "Reiten", "Wandern", "Radfahren", "Yoga", "Bootstouren", "Schnorcheln", "Naturparks", "Wasserfälle", "Weingüter", "Klettern", "Segeln", "Golf"];
 type MediaItem = { id: string; filename: string; title: string; mimeType: string; placement: "library" | "gallery"; order: number; createdAt: string };
 type GalleryPhoto = { id: string; src: string; title: string; position?: string; className?: string };
-type BookingStatus = "requested" | "reserved" | "booked";
+type BookingStatus = "requested" | "reserved" | "booked" | "declined";
 type BookingRange = { arrival: string; departure: string; status: BookingStatus };
 type PricingPeriodKey = "april" | "mayEarly" | "mayLate" | "june" | "july" | "august" | "septemberEarly" | "septemberLate" | "october" | "offSeason";
 type Pricing = Record<PricingPeriodKey, number>;
-type AdminBooking = BookingRange & { id: string; name: string; email: string; guests: number; message: string; createdAt: string };
+type AdminBooking = BookingRange & { id: string; name: string; email: string; guests: number; message: string; createdAt: string; declinedAt?: string; declineEmailSent?: boolean };
 type BookingDebugEntry = { id: string; timestamp: string; operation: string; status: number | "network"; message: string };
 
 /** Practical notes shown below the prices ("Gut zu wissen"). Icons are 24×24 stroke paths. */
@@ -66,7 +66,7 @@ function isoDate(date: Date) {
 }
 
 function bookingStatusLabel(status: BookingStatus) {
-  return status === "booked" ? "Gebucht" : status === "reserved" ? "Reserviert" : "Angefragt";
+  return status === "booked" ? "Gebucht" : status === "reserved" ? "Reserviert" : status === "declined" ? "Abgesagt" : "Angefragt";
 }
 
 function highestPriorityBooking(bookings: BookingRange[]) {
@@ -171,6 +171,7 @@ function App() {
   const [adminBookings, setAdminBookings] = useState<AdminBooking[]>([]);
   const [calendarExportYear, setCalendarExportYear] = useState(currentYear + 1);
   const [adminError, setAdminError] = useState("");
+  const [adminNotice, setAdminNotice] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [migrationStatus, setMigrationStatus] = useState("");
@@ -297,6 +298,7 @@ function App() {
     event.preventDefault();
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await authenticatedRequest(`${apiBase}/api/admin/session`);
       if (!response.ok) {
@@ -316,6 +318,7 @@ function App() {
   const loadAdminBookings = async () => {
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await adminRequest();
       const result = await response.json() as AdminBooking[] | { message?: string };
@@ -499,6 +502,7 @@ function App() {
     event.preventDefault();
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     const form = event.currentTarget;
     try {
       const response = await adminRequest("", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
@@ -516,6 +520,7 @@ function App() {
   const updateAdminBooking = async (booking: AdminBooking) => {
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await adminRequest(`/${booking.id}`, { method: "PATCH", body: JSON.stringify(booking) });
       const result = await response.json() as AdminBooking | { message?: string };
@@ -529,10 +534,35 @@ function App() {
     }
   };
 
+  const declineAdminBooking = async (booking: AdminBooking) => {
+    if (!window.confirm(`Anfrage von „${booking.name}“ absagen?\n\n${booking.email} erhält eine freundliche Absage per E-Mail, und der Status wird auf „Abgesagt“ gesetzt.`)) return;
+    setAdminBusy(true);
+    setAdminError("");
+    setAdminNotice("");
+    try {
+      const response = await adminRequest(`/${booking.id}/decline`, { method: "POST" });
+      const result = await response.json() as { booking?: AdminBooking; emailSent?: boolean; emailError?: string; message?: string };
+      if (!response.ok || !result.booking) throw new Error(result.message ?? "Die Anfrage konnte nicht abgesagt werden.");
+      const declined = result.booking;
+      setAdminBookings((current) => current.map((item) => item.id === booking.id ? declined : item));
+      if (result.emailSent) {
+        setAdminNotice(`Die Anfrage von ${booking.name} wurde abgesagt. Die Absage-E-Mail wurde an ${booking.email} gesendet.`);
+      } else {
+        setAdminError(`Die Anfrage wurde abgesagt, aber die E-Mail an ${booking.email} konnte nicht gesendet werden (${result.emailError ?? "unbekannter Fehler"}). Bitte informieren Sie den Gast persönlich.`);
+      }
+      await loadPublicBookings();
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : "Die Anfrage konnte nicht abgesagt werden.");
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
   const deleteAdminBooking = async (booking: AdminBooking) => {
     if (!window.confirm(`Buchung von „${booking.name}“ endgültig löschen?`)) return;
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await adminRequest(`/${booking.id}`, { method: "DELETE" });
       if (!response.ok) throw new Error((await response.json() as { message?: string }).message ?? "Buchung konnte nicht gelöscht werden.");
@@ -548,6 +578,7 @@ function App() {
   const exportBookingCalendar = async () => {
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await authenticatedRequest(`${apiBase}/api/admin/bookings/export.xlsx?year=${calendarExportYear}`);
       if (!response.ok) throw new Error((await response.json() as { message?: string }).message ?? "Excel-Export fehlgeschlagen.");
@@ -567,6 +598,7 @@ function App() {
   const exportBookingCalendarPdf = async () => {
     setAdminBusy(true);
     setAdminError("");
+    setAdminNotice("");
     try {
       const response = await authenticatedRequest(`${apiBase}/api/admin/bookings/export.pdf?year=${calendarExportYear}`);
       if (!response.ok) throw new Error((await response.json() as { message?: string }).message ?? "PDF-Export fehlgeschlagen.");
@@ -1004,6 +1036,7 @@ function App() {
               <button className="export-bookings-button" type="button" disabled={adminBusy} onClick={() => void exportBookingCalendarPdf()}>Druckfertigen PDF-Kalender herunterladen</button>
             </div>
             {adminError && <p className="manager-error" role="alert">{adminError}</p>}
+            {adminNotice && <p className="manager-notice" role="status">{adminNotice}</p>}
             <form className="booking-create" onSubmit={createAdminBooking}>
               <h3>Neue Buchung hinzufügen</h3>
               <p className="booking-create-hint">Tragen Sie hier die Buchungsdaten ein. Bestehende Buchungen müssen vorher nicht geladen werden.</p>
@@ -1018,16 +1051,17 @@ function App() {
             </form>
             {filteredAdminBookings.length > 0 ? <div className="admin-booking-list">{filteredAdminBookings.map((booking) => <article className="admin-booking" key={booking.id}>
               <div className="admin-booking-heading"><strong>{booking.name}</strong><span className={`booking-badge is-${booking.status}`}>{bookingStatusLabel(booking.status)}</span></div>
+              {booking.status === "declined" && booking.declinedAt && <p className="admin-booking-note">Abgesagt am {new Date(booking.declinedAt).toLocaleDateString("de-DE")} – {booking.declineEmailSent ? "der Gast wurde per E-Mail informiert." : "die Absage-E-Mail konnte nicht gesendet werden. Bitte informieren Sie den Gast persönlich."}</p>}
               <div className="admin-booking-fields">
                 <label>Anreise<input type="date" value={booking.arrival} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, arrival: event.target.value } : item))} /></label>
                 <label>Abreise<input type="date" value={booking.departure} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, departure: event.target.value } : item))} /></label>
-                <label>Status<select value={booking.status} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: event.target.value as BookingStatus } : item))}><option value="requested">Angefragt</option><option value="reserved">Reserviert</option><option value="booked">Gebucht</option></select></label>
+                <label>Status<select value={booking.status} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: event.target.value as BookingStatus } : item))}><option value="requested">Angefragt</option><option value="reserved">Reserviert</option><option value="booked">Gebucht</option><option value="declined" disabled>Abgesagt</option></select></label>
                 <label>Name<input value={booking.name} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, name: event.target.value } : item))} /></label>
                 <label>E-Mail<input type="email" value={booking.email} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, email: event.target.value } : item))} /></label>
                 <label>Gäste<input type="number" min="1" max="4" value={booking.guests} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, guests: Number(event.target.value) } : item))} /></label>
                 <label className="booking-message-field">Nachricht<textarea rows={2} value={booking.message} onChange={(event) => setAdminBookings((current) => current.map((item) => item.id === booking.id ? { ...item, message: event.target.value } : item))} /></label>
               </div>
-              <div className="admin-booking-actions"><button disabled={adminBusy} onClick={() => void updateAdminBooking(booking)}>Speichern</button><button className="delete-button" disabled={adminBusy} onClick={() => void deleteAdminBooking(booking)}>Löschen</button></div>
+              <div className="admin-booking-actions">{booking.status === "requested" && <button className="decline-button" disabled={adminBusy} onClick={() => void declineAdminBooking(booking)}>Absagen</button>}<button disabled={adminBusy} onClick={() => void updateAdminBooking(booking)}>Speichern</button><button className="delete-button" disabled={adminBusy} onClick={() => void deleteAdminBooking(booking)}>Löschen</button></div>
             </article>)}</div> : <div className="manager-empty"><strong>Keine Buchungen für {calendarExportYear}</strong><span>Wählen Sie ein anderes Buchungsjahr oder legen Sie eine neue Buchung an.</span></div>}
           </div>}
           {managerSection === "pricing" && <form className="pricing-manager" onSubmit={savePricingSettings}>

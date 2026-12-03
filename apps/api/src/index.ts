@@ -83,6 +83,8 @@ app.use("/api/admin", createCalendarRouter(bookingsFile, calendarTemplateFile));
 // MCP server
 import type { McpToolSet } from "./mcp.js";
 import { readJSON } from "./lib/storage.js";
+import { blocksCalendar } from "./lib/bookingStatus.js";
+import type { Booking } from "./types.js";
 
 const mcpTools: McpToolSet = {
   list_gallery_photos: {
@@ -115,7 +117,7 @@ const mcpTools: McpToolSet = {
       if (!arrival || !departure) throw new Error("arrival and departure are required");
       if (departure <= arrival) throw new Error("departure must be after arrival");
       const bookings = await readJSON<Array<{ arrival: string; departure: string; status?: string }>>(bookingsFile, []);
-      const conflicts = bookings.filter((b) => b.status !== "requested" && arrival < b.departure && departure > b.arrival);
+      const conflicts = bookings.filter((b) => blocksCalendar(b.status as Booking["status"]) && arrival < b.departure && departure > b.arrival);
       return {
         available: conflicts.length === 0,
         arrival,
