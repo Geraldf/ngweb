@@ -37,6 +37,16 @@ docker compose --env-file .env.production -f compose.production.yaml up -d
 curl --fail http://127.0.0.1/api/health
 ```
 
+Keep the image tag at `ghcr.io/geraldf/ngweb:latest`. After each merge, CI bumps the version and builds the release image, which is tagged `latest` and the version number (for example `0.1.48`). The `:main` image is built from the merge commit before that bump. It has the same code but still reports the previous version in the site footer.
+
+To update automatically, a cron job can pull and recreate the container every 15 minutes:
+
+```cron
+*/15 * * * * cd /opt/fuchsclan && /usr/bin/docker compose --env-file .env.production -f compose.production.yaml pull website && /usr/bin/docker compose --env-file .env.production -f compose.production.yaml up -d website >> /tmp/fuchsclan-cron.log 2>&1
+```
+
+To pin a release instead, set the image to a version tag such as `ghcr.io/geraldf/ngweb:0.1.48`.
+
 To roll back, check out the previously deployed revision and run the same Compose command. The named media volume is retained. Do not run `docker compose down --volumes` unless permanent media deletion is intended.
 
 ## Booking emails
