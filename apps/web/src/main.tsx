@@ -15,6 +15,7 @@ function BrandMark() {
 import ausstattungImage from "./assets/Ausstattung.jpg";
 import badezimmerImage from "./assets/BadeZimmer.jpeg";
 import locationMapImage from "./assets/casa-location-map.png";
+import parkenImage from "./assets/Parken.jpg";
 import heroImage from "./assets/frontimage.jpg";
 import gartenImage from "./assets/Garten.jpg";
 import kinderzimmerImage from "./assets/Kinderzimmer.jpg";
@@ -838,6 +839,7 @@ function App() {
               <div><h3>Garten</h3><p>Der große Garten grenzt an ein Naturschutzgebiet und ist terrassenartig und liebevoll mediterran angelegt. Der Blick schweift weit in die reizvolle, landestypische Natur. Es gibt viel Platz für Ruhe und Privatsphäre.</p></div>
             </article>
             <article className="casa-feature">
+              <img className="casa-feature-image" src={parkenImage} alt="Pkw-Stellplatz auf dem Grundstück" loading="lazy" />
               <p className="feature-number">08</p>
               <div><h3>Zugang &amp; Parken</h3><p>Das Grundstück ist mit einem abschließbaren Tor gesichert. Dahinter befindet sich der Pkw-Stellplatz; weitere Parkmöglichkeiten liegen direkt am Grundstück.</p></div>
             </article>
