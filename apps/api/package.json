@@ -15,7 +15,8 @@
     "dotenv": "^17.2.1",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",
-    "pdfkit": "^0.20.1"
+    "pdfkit": "^0.20.1",
+    "sharp": "^0.34.5"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

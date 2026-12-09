@@ -57,8 +57,8 @@ const destinations = [
   ["Cala Gonone", "60 Min."],
 ] as const;
 const activities = ["Schwimmen", "SUP", "Surfen & Kitesurfen", "Tauchen", "Reiten", "Wandern", "Radfahren", "Yoga", "Bootstouren", "Schnorcheln", "Naturparks", "Wasserfälle", "Weingüter", "Klettern", "Segeln", "Golf"];
-type MediaItem = { id: string; filename: string; title: string; mimeType: string; placement: "library" | "gallery"; order: number; createdAt: string };
-type GalleryPhoto = { id: string; src: string; title: string; position?: string; className?: string };
+type MediaItem = { id: string; filename: string; thumbFilename?: string; title: string; mimeType: string; placement: "library" | "gallery"; order: number; createdAt: string };
+type GalleryPhoto = { id: string; src: string; fullSrc?: string; title: string; position?: string; className?: string };
 type BookingStatus = "requested" | "reserved" | "booked" | "declined";
 type BookingRange = { arrival: string; departure: string; status: BookingStatus };
 type PricingPeriodKey = "april" | "mayEarly" | "mayLate" | "june" | "july" | "august" | "septemberEarly" | "septemberLate" | "october" | "offSeason";
@@ -202,7 +202,8 @@ function App() {
   const gallery = useMemo<GalleryPhoto[]>(() =>
     media.filter((item) => item.placement === "gallery").sort((a, b) => a.order - b.order).map((item) => ({
       id: item.id,
-      src: `${apiBase}/uploads/${item.filename}`,
+      src: `${apiBase}/uploads/${item.thumbFilename ?? item.filename}`,
+      fullSrc: `${apiBase}/uploads/${item.filename}`,
       title: item.title,
     })), [media]);
   const sortedMedia = useMemo(() => [...media].sort((a, b) => a.order - b.order), [media]);
@@ -997,7 +998,7 @@ function App() {
       {activePhoto !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Bildergalerie" onClick={() => setActivePhoto(null)}>
         <button className="lightbox-close" onClick={() => setActivePhoto(null)} aria-label="Galerie schließen">Schließen <span>×</span></button>
         <button className="lightbox-arrow" onClick={(e) => { e.stopPropagation(); setActivePhoto((activePhoto - 1 + gallery.length) % gallery.length); }} aria-label="Vorheriges Bild">←</button>
-        <figure onClick={(e) => e.stopPropagation()}><img src={gallery[activePhoto].src} style={{ objectPosition: gallery[activePhoto].position }} alt={gallery[activePhoto].title} /><figcaption><span>{String(activePhoto + 1).padStart(2, "0")} / {String(gallery.length).padStart(2, "0")}</span></figcaption></figure>
+        <figure onClick={(e) => e.stopPropagation()}><img src={gallery[activePhoto].fullSrc ?? gallery[activePhoto].src} style={{ objectPosition: gallery[activePhoto].position }} alt={gallery[activePhoto].title} /><figcaption><span>{String(activePhoto + 1).padStart(2, "0")} / {String(gallery.length).padStart(2, "0")}</span></figcaption></figure>
         <button className="lightbox-arrow" onClick={(e) => { e.stopPropagation(); setActivePhoto((activePhoto + 1) % gallery.length); }} aria-label="Nächstes Bild">→</button>
       </div>}
 
@@ -1029,7 +1030,7 @@ function App() {
             {media.length === 0 ? <div className="manager-empty"><strong>Noch keine eigenen Bilder</strong><span>Geladene Bilder erscheinen hier und zunächst direkt in der Galerie.</span></div> :
               <div className="media-list">{sortedMedia.map((item, index) => <article className="media-row" key={item.id}>
                 <span className="media-number" aria-label={`Bild Nummer ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
-                <img src={`${apiBase}/uploads/${item.filename}`} alt="" />
+                <img src={`${apiBase}/uploads/${item.thumbFilename ?? item.filename}`} alt="" />
                 <div className="media-fields">
                   <label>Bildtitel<input value={item.title} onChange={(event) => setMedia((current) => current.map((candidate) => candidate.id === item.id ? { ...candidate, title: event.target.value } : candidate))} onBlur={(event) => void updateMedia(item, { title: event.target.value })} /></label>
                   <label>Platzierung<select value={item.placement} onChange={(event) => void updateMedia(item, { placement: event.target.value as MediaItem["placement"] })}><option value="gallery">In der Galerie</option><option value="library">Nur Bibliothek</option></select></label>
