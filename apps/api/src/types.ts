@@ -6,6 +6,12 @@ export type MediaItem = {
   placement: "library" | "gallery";
   order: number;
   createdAt: string;
+  /** Resized, watermarked copy for grids; `filename` is the large copy. */
+  thumbFilename?: string;
+  /** The uploaded file, kept privately in the "originals" folder. */
+  originalFilename?: string;
+  width?: number;
+  height?: number;
 };
 
 export type BookingStatus = "requested" | "reserved" | "booked" | "declined";

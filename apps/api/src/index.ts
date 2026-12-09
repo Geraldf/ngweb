@@ -10,6 +10,7 @@ import { createAdminRouter } from "./routes/admin.js";
 import { createCalendarRouter } from "./routes/calendar.js";
 import { createMcpRouter } from "./mcp.js";
 import { requireAdmin } from "./middleware/admin.js";
+import { protectExistingMedia } from "./lib/imageProtection.js";
 
 dotenv.config({ path: path.resolve(import.meta.dirname, "../../../.env") });
 
@@ -165,6 +166,9 @@ app.use((error: unknown, request: express.Request, response: express.Response, _
 
 app.listen(port, "0.0.0.0", () => {
   console.log(`API listening on http://localhost:${port}`);
+  protectExistingMedia(indexFile, filesDirectory)
+    .then((converted) => { if (converted > 0) console.log(`[images] Protected ${converted} existing image(s).`); })
+    .catch((error) => console.error("[images] Existing images could not be protected.", error));
   const missingMailSettings = ["SMTP2GO_API_KEY", "BOOKING_CONFIRMATION_FROM"].filter((name) => !process.env[name]?.trim());
   if (missingMailSettings.length > 0) {
     console.warn(`[email] ${missingMailSettings.join(" and ")} not set: booking requests are saved, but no emails are sent.`);

@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rename, rm, access, mkdir, writeFile } from
 import path from "node:path";
 import { readJSON, writeJSON, withLock } from "../lib/storage.js";
 import { requireAdmin, MigrationError } from "../middleware/admin.js";
+import { protectExistingMedia } from "../lib/imageProtection.js";
 import type { Booking, BookingFields } from "../types.js";
 import { blocksCalendar, normalizedStatus } from "../lib/bookingStatus.js";
 import { buildBookingDeclineEmail, sendEmail } from "../lib/smtp2go.js";
@@ -346,6 +347,10 @@ export function createAdminRouter(dataDirectory: string, bookingsFile: string): 
         if (backupDirectory) await rm(backupDirectory, { recursive: true, force: true }).catch((error) => {
           console.error("The migration backup could not be removed.", error);
         });
+
+        // Older exports carry the uploaded originals in "files"; give them
+        // protected copies before the site serves them.
+        await protectExistingMedia(path.join(dataDirectory, "media.json"), path.join(dataDirectory, "files"));
 
         response.json({
           message: "Migration wurde erfolgreich importiert.",

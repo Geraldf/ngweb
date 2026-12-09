@@ -1,9 +1,10 @@
 import express from "express";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { unlink, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { readJSON, writeJSON, ensureDir, withLock } from "../lib/storage.js";
+import { InvalidImageError, ORIGINALS_FOLDER, createPublicVariants, removeMediaFiles } from "../lib/imageProtection.js";
 import { requireAdmin } from "../middleware/admin.js";
 import type { MediaItem } from "../types.js";
 
@@ -39,17 +40,33 @@ export function createMediaRouter(indexFile: string, filesDir: string): Router {
         }
 
         const id = randomUUID();
-        const filename = `${id}${extension}`;
+        const originalFilename = `${id}${extension}`;
         const suppliedName = String(request.headers["x-file-name"] ?? "Image");
         const title = decodeURIComponent(suppliedName).replace(/\.[^.]+$/, "").slice(0, 100) || "Image";
+
+        // The upload itself stays private; the site only gets resized,
+        // watermarked copies without camera or GPS data.
+        let variants;
+        try {
+          variants = await createPublicVariants(request.body, id, filesDir);
+        } catch (error) {
+          if (error instanceof InvalidImageError) {
+            response.status(400).json({ message: "The file is not a readable image." });
+            return;
+          }
+          throw error;
+        }
+        const originalsDir = path.join(path.dirname(filesDir), ORIGINALS_FOLDER);
+        await ensureDir(originalsDir);
+        await writeFile(path.join(originalsDir, originalFilename), request.body);
 
         const item = await withLock(indexFile, async () => {
           const items = await readJSON<MediaItem[]>(indexFile, []);
           const newItem: MediaItem = {
             id,
-            filename,
+            ...variants,
+            originalFilename,
             title,
-            mimeType,
             placement: "gallery",
             order: items.reduce((highest, current) => Math.max(highest, current.order), 0) + 1,
             createdAt: new Date().toISOString(),
@@ -57,9 +74,6 @@ export function createMediaRouter(indexFile: string, filesDir: string): Router {
           await writeJSON(indexFile, [...items, newItem]);
           return newItem;
         });
-
-        await ensureDir(filesDir);
-        await writeFile(path.join(filesDir, filename), request.body);
 
         response.status(201).json(item);
       } catch (error) {
@@ -146,9 +160,7 @@ export function createMediaRouter(indexFile: string, filesDir: string): Router {
         if (!item) {
           return;
         }
-        await unlink(path.join(filesDir, item.filename)).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error;
-        });
+        await removeMediaFiles(item, filesDir);
         await writeJSON(indexFile, items.filter((candidate) => candidate.id !== item.id));
       });
       response.status(204).end();
