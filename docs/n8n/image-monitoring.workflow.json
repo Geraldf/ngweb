@@ -1,0 +1,320 @@
+{
+  "name": "Casa Baia – Bildersuche (Google Lens)",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Monatlich am 1.",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1,
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Test manuell",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a3",
+      "name": "Einstellungen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "siteUrl",
+              "type": "string",
+              "value": "https://www.casa-baia-sant-anna.com"
+            },
+            {
+              "id": "s2",
+              "name": "maxImages",
+              "type": "number",
+              "value": 15
+            },
+            {
+              "id": "s3",
+              "name": "reportTo",
+              "type": "string",
+              "value": "info@casa-baia-sant-anna.com"
+            },
+            {
+              "id": "s4",
+              "name": "ignoreDomains",
+              "type": "string",
+              "value": "casa-baia-sant-anna.com, facebook.com/profile.php?id=61596625263602, instagram.com/casabaiasantanna"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Galerie laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "url": "={{ $json.siteUrl }}/api/media",
+        "options": {}
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Kernbilder auswählen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Picks the first gallery photos (in website order) and builds their public\n// URLs. The 800 px copies are enough for Google Lens to find exact matches.\nconst settings = $('Einstellungen').first().json;\nconst site = String(settings.siteUrl).replace(/\\/$/, '');\nconst media = $input.all().map((item) => item.json);\nreturn media\n  .filter((item) => item.placement === 'gallery')\n  .sort((a, b) => a.order - b.order)\n  .slice(0, Number(settings.maxImages))\n  .map((item) => ({\n    json: {\n      id: item.id,\n      title: item.title,\n      imageUrl: `${site}/uploads/${item.thumbFilename ?? item.filename}`,\n    },\n  }));"
+      }
+    },
+    {
+      "id": "a6",
+      "name": "Google Lens exakte Treffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_lens"
+            },
+            {
+              "name": "type",
+              "value": "exact_matches"
+            },
+            {
+              "name": "url",
+              "value": "={{ $json.imageUrl }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 2000
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a7",
+      "name": "Fundstellen auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Collects the exact matches of every photo, drops our own pages, and reports\n// only URLs that were not reported before. Seen URLs live in the workflow's\n// static data, which n8n only saves for production (scheduled) runs: a manual\n// test run therefore reports everything it finds and remembers nothing.\nconst settings = $('Einstellungen').first().json;\nconst photos = $('Kernbilder auswählen').all().map((item) => item.json);\nconst ignored = String(settings.ignoreDomains).split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);\nconst isOwn = (link) => {\n  try {\n    const url = new URL(link);\n    const host = url.hostname.toLowerCase().replace(/^www\\./, '');\n    const full = (host + url.pathname + url.search).toLowerCase();\n    return ignored.some((entry) => host === entry || host.endsWith('.' + entry) || full.startsWith(entry));\n  } catch {\n    return false;\n  }\n};\n\nconst staticData = $getWorkflowStaticData('global');\nconst seen = staticData.seenLinks ?? {};\nconst today = new Date().toISOString().slice(0, 10);\n\nconst findings = [];\nconst failures = [];\n$input.all().forEach((result, index) => {\n  const photo = photos[index] ?? { title: '?', imageUrl: '' };\n  const data = result.json ?? {};\n  if (data.error && !/hasn't returned any results/i.test(String(data.error))) {\n    failures.push({ photo: photo.title, error: String(data.error) });\n    return;\n  }\n  for (const match of data.exact_matches ?? []) {\n    if (!match.link || isOwn(match.link)) continue;\n    findings.push({\n      photo: photo.title,\n      photoUrl: photo.imageUrl,\n      link: match.link,\n      title: match.title ?? '',\n      source: match.source ?? '',\n      date: match.date ?? '',\n      isNew: !seen[match.link],\n    });\n  }\n});\n\nconst unique = [...new Map(findings.map((f) => [f.link, f])).values()];\nconst fresh = unique.filter((f) => f.isNew);\nfor (const f of fresh) seen[f.link] = today;\nstaticData.seenLinks = seen;\n\nconst esc = (s) => String(s).replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst rows = fresh.map((f) => `<tr><td><a href=\"${esc(f.photoUrl)}\">${esc(f.photo)}</a></td><td><a href=\"${esc(f.link)}\">${esc(f.title || f.link)}</a></td><td>${esc(f.source)}</td><td>${esc(f.date)}</td></tr>`).join('');\nconst failureList = failures.map((f) => `<li>${esc(f.photo)}: ${esc(f.error)}</li>`).join('');\nconst html = `\n<p>Die monatliche Bildersuche hat <strong>${photos.length}</strong> Fotos geprüft.</p>\n${fresh.length ? `<p><strong>${fresh.length} neue Fundstelle(n)</strong> mit exakt gleichen Fotos:</p>\n<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:13px\">\n<tr><th>Foto</th><th>Fundstelle</th><th>Quelle</th><th>Datum</th></tr>${rows}</table>\n<p>Vorgehen: Seite sichern (Screenshot mit Adresse, web.archive.org „Save Page Now“), dann melden bzw. zur Entfernung auffordern (siehe Stufe 3).</p>` : '<p>Keine neuen Fundstellen.</p>'}\n${failures.length ? `<p>Bei ${failures.length} Suche(n) gab es Fehler:</p><ul>${failureList}</ul>` : ''}\n<p style=\"color:#888;font-size:12px\">Bereits gemeldete Fundstellen: ${Object.keys(seen).length}</p>`;\n\nreturn [{\n  json: {\n    checked: photos.length,\n    newCount: fresh.length,\n    totalMatches: unique.length,\n    failureCount: failures.length,\n    subject: fresh.length\n      ? `Bildersuche: ${fresh.length} neue Fundstelle(n) Ihrer Fotos`\n      : `Bildersuche: ${failures.length} Suche(n) fehlgeschlagen`,\n    html,\n  },\n}];"
+      }
+    },
+    {
+      "id": "a8",
+      "name": "Etwas zu melden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.newCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.failureCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a9",
+      "name": "Bericht per E-Mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Einstellungen').first().json.reportTo }}",
+        "toEmail": "={{ $('Einstellungen').first().json.reportTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Monatlich am 1.": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manuell": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellungen": {
+      "main": [
+        [
+          {
+            "node": "Galerie laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Galerie laden": {
+      "main": [
+        [
+          {
+            "node": "Kernbilder auswählen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kernbilder auswählen": {
+      "main": [
+        [
+          {
+            "node": "Google Lens exakte Treffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Lens exakte Treffer": {
+      "main": [
+        [
+          {
+            "node": "Fundstellen auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fundstellen auswerten": {
+      "main": [
+        [
+          {
+            "node": "Etwas zu melden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etwas zu melden?": {
+      "main": [
+        [
+          {
+            "node": "Bericht per E-Mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {}
+}
