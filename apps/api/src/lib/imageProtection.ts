@@ -17,7 +17,7 @@ const LARGE_WIDTH = 1600;
 const THUMB_WIDTH = 800;
 const WEBP_QUALITY = 80;
 /** Bump when the watermark or its placement changes: existing copies are re-rendered under new filenames, so no cache serves the old ones. */
-export const WATERMARK_VERSION = 2;
+export const WATERMARK_VERSION = 3;
 const WATERMARK_SHARE = 0.3; // watermark width relative to the visible crop width
 const CROP_RATIO = 4 / 3; // gallery cards show a centred 4:3 crop (object-fit: cover)
 const COPYRIGHT = "© Casa Baia Sant Anna – casa-baia-sant-anna.com";
@@ -40,12 +40,12 @@ async function renderVariant(input: Buffer, maxWidth: number, filename: string, 
   const width = Math.min(maxWidth, sourceWidth);
   const height = Math.round((sourceHeight * width) / sourceWidth);
 
-  // Keep the watermark inside the centred 4:3 crop the gallery grid shows, so
-  // it stays visible on portrait and panorama photos too.
+  // The watermark sits at the bottom edge of every photo. Horizontally it stays
+  // inside the centred 4:3 crop the gallery grid shows, so panoramas keep it in
+  // view; on portrait photos the grid crops the bottom away, and the watermark
+  // shows in the lightbox (the downloadable file always carries it).
   const cropWidth = width / height > CROP_RATIO ? Math.round(height * CROP_RATIO) : width;
-  const cropHeight = width / height > CROP_RATIO ? height : Math.round(width / CROP_RATIO);
   const cropLeft = Math.round((width - cropWidth) / 2);
-  const cropTop = Math.round((height - cropHeight) / 2);
 
   const watermarkWidth = Math.min(Math.max(120, Math.round(cropWidth * WATERMARK_SHARE)), cropWidth - 16);
   const watermark = await sharp(await loadWatermark()).resize({ width: watermarkWidth }).png().toBuffer({ resolveWithObject: true });
@@ -57,7 +57,7 @@ async function renderVariant(input: Buffer, maxWidth: number, filename: string, 
     .composite([{
       input: watermark.data,
       left: Math.max(0, cropLeft + cropWidth - watermark.info.width - margin),
-      top: Math.max(0, cropTop + cropHeight - watermark.info.height - margin),
+      top: Math.max(0, height - watermark.info.height - margin),
     }])
     // Without keepMetadata/withMetadata sharp drops all input metadata; withExif
     // writes only the copyright fields below.
