@@ -12,6 +12,8 @@ export type MediaItem = {
   originalFilename?: string;
   width?: number;
   height?: number;
+  /** Watermark version of the public copies; older copies are re-rendered at startup. */
+  watermarkVersion?: number;
 };
 
 export type BookingStatus = "requested" | "reserved" | "booked" | "declined";
