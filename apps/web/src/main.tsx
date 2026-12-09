@@ -4,6 +4,23 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/italiana/latin-400.css";
 import webPackage from "../package.json";
 
+const SOCIAL_LINKS = [
+  { name: "Facebook", href: "https://www.facebook.com/profile.php?id=61596625263602", icon: "M14 8.5V6.6c0-.8.5-1 .9-1H17V2.1L14 2c-3.3 0-4 2.5-4 4.1v2.4H7.5V12H10v10h4V12h2.8l.4-3.5H14Z" },
+  { name: "Instagram", href: "https://www.instagram.com/casabaiasantanna", icon: "M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2Zm0 2A3.8 3.8 0 0 0 4 7.8v8.4A3.8 3.8 0 0 0 7.8 20h8.4a3.8 3.8 0 0 0 3.8-3.8V7.8A3.8 3.8 0 0 0 16.2 4H7.8ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm5.3-3.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z" },
+];
+
+function SocialLinks({ className, placement }: { className: string; placement: string }) {
+  return (
+    <div className={className}>
+      {SOCIAL_LINKS.map(({ name, href, icon }) => (
+        <a key={name} className="social-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Casa Baia Sant Anna auf ${name}`} title={name} onClick={() => trackEvent("social_click", { network: name.toLowerCase(), placement })}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={icon} /></svg>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 269 105" aria-hidden="true">
@@ -673,7 +690,10 @@ function App() {
           <BrandMark />
           <span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span>
         </a>
-        {!isImpressum && !isDatenschutz && <a className="header-cta" href="#anfrage" onClick={() => trackEvent("cta_click", { placement: "header" })}>Verfügbarkeit prüfen</a>}
+        <div className="header-actions">
+          <SocialLinks className="header-social" placement="header" />
+          {!isImpressum && !isDatenschutz && <a className="header-cta" href="#anfrage" onClick={() => trackEvent("cta_click", { placement: "header" })}>Verfügbarkeit prüfen</a>}
+        </div>
         <button className="menu-button" onClick={() => setMenuOpen(true)} aria-label="Menü öffnen">
           <span>Menü</span><i /><i />
         </button>
@@ -685,6 +705,7 @@ function App() {
         <button className="close-button" onClick={() => setMenuOpen(false)} aria-label="Menü schließen">Schließen <span>×</span></button>
         <nav>{links.map((link, i) => <a key={link} href={`/#${menuTargets[i]}`} onClick={(event) => navigateFromMenu(event, menuTargets[i])}><small>0{i + 1}</small>{link}</a>)}<a className="menu-cta" href="/#anfrage" onClick={(event) => { navigateFromMenu(event, "anfrage"); trackEvent("cta_click", { placement: "menu" }); }}><small>06</small>Aufenthalt anfragen</a></nav>
         <p>Sardinien, Italien<br />info@casa-baia-sant-anna.com</p>
+        <SocialLinks className="menu-social" placement="menu" />
       </div>
 
       {isImpressum ? <main className="legal-page">

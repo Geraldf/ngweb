@@ -472,7 +472,14 @@ footer { padding: 50px 5vw; background: var(--color-primary); color: var(--color
 /* Conversion and accessibility enhancements */
 :root { font-family: "Quicksand", sans-serif; font-size: 16px; }
 :where(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
-.header-cta { position: fixed; top: 28px; right: calc(4vw + 132px); z-index: 10; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--color-background); color: var(--color-primary); display: flex; align-items: center; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px rgba(20,30,34,.18); }
+.header-actions { position: fixed; top: 28px; right: calc(4vw + 132px); z-index: 10; display: flex; align-items: center; gap: 10px; }
+.header-social, .menu-social { display: flex; gap: 10px; }
+.social-link { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--color-background); color: var(--color-primary); box-shadow: 0 8px 30px rgba(20,30,34,.18); transition: transform .2s; }
+.social-link:hover { transform: translateY(-2px); }
+.social-link svg { width: 20px; height: 20px; fill: currentColor; }
+.menu-social { margin-top: 18px; }
+.menu-social .social-link { box-shadow: none; }
+.header-cta { min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--color-background); color: var(--color-primary); display: flex; align-items: center; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px rgba(20,30,34,.18); }
 .quick-facts { max-width: 1320px; margin: -42px auto 0; position: relative; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--color-card); box-shadow: 0 18px 50px rgba(42,60,66,.12); }
 .quick-facts a { min-height: 112px; padding: 24px 20px; border-right: 1px solid #d1cec4; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .quick-facts a:last-child { border: 0; }
@@ -507,7 +514,8 @@ footer { padding: 50px 5vw; background: var(--color-primary); color: var(--color
 
 @media (max-width: 800px) {
   body { padding-bottom: 72px; }
-  .header-cta { display: none; }
+  .header-cta, .header-social { display: none; }
+  .menu-panel { padding-bottom: 104px; }
   .manage-button { display: none; }
   .quick-facts { margin: 0; padding: 0 24px; grid-template-columns: repeat(2, 1fr); box-shadow: none; }
   .quick-facts a { min-height: 96px; padding: 17px 10px; border-bottom: 1px solid #d1cec4; }
