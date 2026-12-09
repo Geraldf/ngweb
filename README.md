@@ -61,7 +61,7 @@ Open **Inhalte verwalten**, enter the administration key configured in `ADMIN_TO
 
 The API accepts JPEG, PNG, WebP, and GIF files up to 10 MB. Image files and their metadata persist under `MEDIA_DATA_DIR` (`data/media` by default); mount or back up that directory in production.
 
-Uploaded originals are never served. They are kept in `originals/`, next to the public `files/` folder that `/uploads` serves. The site only gets WebP copies at 1600 px and 800 px wide. These copies have the EXIF data (camera, GPS) removed, a copyright note in their metadata, and a discreet `casa-baia-sant-anna.com` watermark (`apps/api/assets/watermark.svg`, outlined text, so no fonts are needed). Images uploaded before this existed are converted automatically at startup and after a migration import.
+Uploaded originals are never served. They are kept in `originals/`, next to the public `files/` folder that `/uploads` serves. The site only gets WebP copies at 1600 px and 800 px wide. These copies have the EXIF data (camera, GPS) removed, a copyright note in their metadata, and a `casa-baia-sant-anna.com` watermark (`apps/api/assets/watermark.svg`, outlined text, so no fonts are needed). The watermark sits inside the centred 4:3 crop the gallery grid shows. After changing it, bump `WATERMARK_VERSION` in `apps/api/src/lib/imageProtection.ts`: existing copies are then re-rendered from the originals under new filenames. Images uploaded before this existed are converted automatically at startup and after a migration import.
 
 The photos bundled with the website in `apps/web/src/assets` carry the same watermark. The hero photo `frontimage.jpg` is resized to at most 2400 px but has no watermark. Add the watermark to new bundled photos before committing them.
 
