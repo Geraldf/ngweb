@@ -438,6 +438,21 @@ function App() {
     });
   };
 
+  // Deterrence only: no "Save image as…" menu and no dragging a photo to the
+  // desktop. Screenshots still work; the real protection is server side
+  // (resized, watermarked copies). The admin dialog keeps the normal behaviour.
+  useEffect(() => {
+    const isProtectedPhoto = (target: EventTarget | null) =>
+      target instanceof HTMLImageElement && !target.closest(".media-manager");
+    const block = (event: Event) => { if (isProtectedPhoto(event.target)) event.preventDefault(); };
+    document.addEventListener("contextmenu", block);
+    document.addEventListener("dragstart", block);
+    return () => {
+      document.removeEventListener("contextmenu", block);
+      document.removeEventListener("dragstart", block);
+    };
+  }, []);
+
   useEffect(() => {
     if (activePhoto === null) return;
     const onKey = (event: KeyboardEvent) => {
@@ -726,6 +741,8 @@ function App() {
               <h3>Online-Streitbeilegung</h3>
               <p>Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit. Die Plattform finden Sie unter: <a href="https://ec.europa.eu/consumers/odr/" target="_blank" rel="noreferrer">ec.europa.eu/consumers/odr</a>.</p>
               <p>Als Kunde haben Sie jederzeit die Möglichkeit, die Schlichtungsstelle der Europäischen Kommission zu kontaktieren. Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle der Europäischen Kommission teilzunehmen.</p>
+              <h3>Bildrechte</h3>
+              <p>Alle Fotos und Texte dieser Website sind urheberrechtlich geschützt. Ohne unsere vorherige schriftliche Zustimmung dürfen sie weder kopiert noch verändert, veröffentlicht oder weitergegeben werden. Das gilt auch für Inserate auf anderen Plattformen und für Ausschnitte. Für Anfragen zur Nutzung schreiben Sie uns an <a href="mailto:info@casa-baia-sant-anna.com">info@casa-baia-sant-anna.com</a>.</p>
               <p className="site-credit"><strong>Internetauftritt</strong><br />Gerald Fuchs</p>
             </div>
           </div>
@@ -1121,7 +1138,7 @@ function App() {
         </>}
       </div>}
 
-      <footer><a className="brand footer-brand" href="/#home"><BrandMark /><span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span></a><p>© 2026 CASA BAIA SANT ANNA</p><p>Version {webPackage.version}</p><p><a href="/impressum">Impressum</a> &nbsp; · &nbsp; <a href="/datenschutz">Datenschutz</a></p></footer>
+      <footer><a className="brand footer-brand" href="/#home"><BrandMark /><span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span></a><p>© {new Date().getFullYear()} CASA BAIA SANT ANNA<br />Alle Fotos urheberrechtlich geschützt</p><p>Version {webPackage.version}</p><p><a href="/impressum">Impressum</a> &nbsp; · &nbsp; <a href="/datenschutz">Datenschutz</a></p></footer>
     </>
   );
 }
