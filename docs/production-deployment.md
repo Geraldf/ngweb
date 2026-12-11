@@ -29,7 +29,7 @@ Open `http://VM_PRIVATE_IP/` from the private network. If a reverse proxy provid
 
 ## Updates and rollback
 
-Before an update, back up the media volume. Then pull the new image and recreate the container. Always pass `--env-file .env.production`: without it Compose ignores the file, and settings such as `CLIENT_ORIGIN` or the mail key fall back to their defaults.
+Before a manual update, run `scripts/backup-data.sh` (see [Backup](#backup)). Then pull the new image and recreate the container. Always pass `--env-file .env.production`: without it Compose ignores the file, and settings such as `CLIENT_ORIGIN` or the mail key fall back to their defaults.
 
 ```sh
 docker compose --env-file .env.production -f compose.production.yaml pull
@@ -65,4 +65,38 @@ docker compose -f compose.production.yaml logs website | grep -i email
 
 ## Backup
 
-Back up the `media_data` Docker volume on the VM to storage outside that VM. Test restoration periodically; image metadata and uploaded files are both inside `/app/data/media`.
+All website data lives in the `media_data` Docker volume (`/app/data/media` in the container): bookings, prices, the gallery index, the public image copies and the private, unwatermarked originals. `scripts/backup-data.sh` packs the volume into a dated archive while the site stays online, checks the archive, and deletes archives older than `KEEP_DAYS` days.
+
+Keep at least one copy off the VM. Set one or both of:
+
+- `OFFSITE_DIR`: a mounted directory on other hardware, for example an NFS or SMB share of the NAS
+- `RCLONE_REMOTE`: an [rclone](https://rclone.org) target, for example `nas:casa-baia-backup` or a cloud storage (requires rclone on the VM, configured for root)
+
+Run it once by hand as root to check the settings:
+
+```sh
+cd /opt/fuchsclan
+git pull   # or copy scripts/backup-data.sh and scripts/restore-data.sh to /opt/fuchsclan/scripts
+sudo OFFSITE_DIR=/mnt/nas/casa-baia ./scripts/backup-data.sh
+ls -lh /var/backups/casa-baia
+```
+
+Then schedule it nightly in root's crontab (`sudo crontab -e`):
+
+```cron
+30 3 * * * COMPOSE_DIR=/opt/fuchsclan OFFSITE_DIR=/mnt/nas/casa-baia KEEP_DAYS=14 /opt/fuchsclan/scripts/backup-data.sh >> /var/log/casa-baia-backup.log 2>&1
+```
+
+The script exits with an error, and logs it, when the website container or its volume is missing, the archive is damaged or empty, or `OFFSITE_DIR` is not mounted. Check `/var/log/casa-baia-backup.log` now and then; it warns when no off-site target is set.
+
+### Restore
+
+`scripts/restore-data.sh` replaces all current data with an archive. It first saves the current state as `casa-baia-before-restore-*.tar.gz` in the backup directory (these are not deleted automatically), then stops the site, restores and restarts it:
+
+```sh
+cd /opt/fuchsclan
+sudo ./scripts/restore-data.sh /var/backups/casa-baia/casa-baia-data-2026-12-11_033000.tar.gz --yes
+curl --fail http://127.0.0.1/api/health
+```
+
+Test a restore now and then, for example on a test VM with a copy of the stack.
