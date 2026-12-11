@@ -1,6 +1,11 @@
 node_modules/
 dist/
 .env
+# Real settings and secrets: keep them only on the server. The *.example
+# files are the committed templates.
+.env.*
+!.env.example
+!.env.production.example
 .DS_Store
 npm-debug.log*
 data/media/

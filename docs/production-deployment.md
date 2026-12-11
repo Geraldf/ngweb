@@ -27,6 +27,24 @@ curl --fail http://127.0.0.1/api/health
 
 Open `http://VM_PRIVATE_IP/` from the private network. If a reverse proxy provides HTTPS, set `BIND_ADDRESS` to the VM address reachable by that proxy, set `CLIENT_ORIGIN` to the HTTPS URL, and forward to port 80.
 
+`.env.production` holds the admin token and the mail API key. It exists only on the server: Git ignores it, so never add it to the repository.
+
+### One-time step: servers set up before `.env.production` was ignored
+
+Older checkouts still track `.env.production`, so the first `git pull` after the change would delete it, or refuse with "Your local changes ... would be overwritten". Save the file, pull, and put it back:
+
+```sh
+cd /opt/fuchsclan
+cp .env.production /root/env.production.server
+git checkout -- .env.production
+git pull
+cp /root/env.production.server .env.production
+chmod 600 .env.production
+git status   # .env.production must no longer be listed
+```
+
+If `git pull` also names `compose.production.yaml` or `Dockerfile`, check the changes with `git diff` and reset them with `git checkout -- <file>` before pulling; the repository versions are the ones to use.
+
 ## Updates and rollback
 
 Before a manual update, run `scripts/backup-data.sh` (see [Backup](#backup)). Then pull the new image and recreate the container. Always pass `--env-file .env.production`: without it Compose ignores the file, and settings such as `CLIENT_ORIGIN` or the mail key fall back to their defaults.
