@@ -17,7 +17,7 @@ const LARGE_WIDTH = 1600;
 const THUMB_WIDTH = 800;
 const WEBP_QUALITY = 80;
 /** Bump when the watermark or its placement changes: existing copies are re-rendered under new filenames, so no cache serves the old ones. */
-export const WATERMARK_VERSION = 3;
+export const WATERMARK_VERSION = 4;
 const WATERMARK_SHARE = 0.3; // watermark width relative to the visible crop width
 const CROP_RATIO = 4 / 3; // gallery cards show a centred 4:3 crop (object-fit: cover)
 const COPYRIGHT = "© Casa Baia Sant Anna – casa-baia-sant-anna.com";
@@ -30,7 +30,9 @@ export class InvalidImageError extends Error {}
 
 type Variant = { filename: string; width: number; height: number };
 
-async function renderVariant(input: Buffer, maxWidth: number, filename: string, filesDir: string): Promise<Variant> {
+type Placement = "bottom" | "grid-crop";
+
+async function renderVariant(input: Buffer, maxWidth: number, filename: string, filesDir: string, placement: Placement): Promise<Variant> {
   const metadata = await sharp(input).metadata();
   // autoOrient holds the dimensions after applying the EXIF orientation.
   const sourceWidth = metadata.autoOrient?.width ?? metadata.width;
@@ -40,12 +42,16 @@ async function renderVariant(input: Buffer, maxWidth: number, filename: string, 
   const width = Math.min(maxWidth, sourceWidth);
   const height = Math.round((sourceHeight * width) / sourceWidth);
 
-  // The watermark sits at the bottom edge of every photo. Horizontally it stays
-  // inside the centred 4:3 crop the gallery grid shows, so panoramas keep it in
-  // view; on portrait photos the grid crops the bottom away, and the watermark
-  // shows in the lightbox (the downloadable file always carries it).
-  const cropWidth = width / height > CROP_RATIO ? Math.round(height * CROP_RATIO) : width;
+  // The gallery grid shows a centred 4:3 crop of the thumbnail, so there the
+  // watermark goes to the bottom right of that crop ("grid-crop"); on portrait
+  // photos that is the lower middle of the file. The large copy for the
+  // lightbox shows the whole photo, so its watermark sits at the bottom edge
+  // ("bottom"), horizontally still inside the crop so panoramas keep it in view.
+  const isWide = width / height > CROP_RATIO;
+  const cropWidth = isWide ? Math.round(height * CROP_RATIO) : width;
+  const cropHeight = isWide ? height : Math.round(width / CROP_RATIO);
   const cropLeft = Math.round((width - cropWidth) / 2);
+  const bottom = placement === "grid-crop" ? Math.round((height + cropHeight) / 2) : height;
 
   const watermarkWidth = Math.min(Math.max(120, Math.round(cropWidth * WATERMARK_SHARE)), cropWidth - 16);
   const watermark = await sharp(await loadWatermark()).resize({ width: watermarkWidth }).png().toBuffer({ resolveWithObject: true });
@@ -57,7 +63,7 @@ async function renderVariant(input: Buffer, maxWidth: number, filename: string, 
     .composite([{
       input: watermark.data,
       left: Math.max(0, cropLeft + cropWidth - watermark.info.width - margin),
-      top: Math.max(0, height - watermark.info.height - margin),
+      top: Math.max(0, bottom - watermark.info.height - margin),
     }])
     // Without keepMetadata/withMetadata sharp drops all input metadata; withExif
     // writes only the copyright fields below.
@@ -78,8 +84,8 @@ export async function createPublicVariants(input: Buffer, id: string, filesDir: 
   }
   await ensureDir(filesDir);
   const prefix = `${id}-w${WATERMARK_VERSION}`;
-  const large = await renderVariant(input, LARGE_WIDTH, `${prefix}-${LARGE_WIDTH}.webp`, filesDir);
-  const thumb = await renderVariant(input, THUMB_WIDTH, `${prefix}-${THUMB_WIDTH}.webp`, filesDir);
+  const large = await renderVariant(input, LARGE_WIDTH, `${prefix}-${LARGE_WIDTH}.webp`, filesDir, "bottom");
+  const thumb = await renderVariant(input, THUMB_WIDTH, `${prefix}-${THUMB_WIDTH}.webp`, filesDir, "grid-crop");
   return { filename: large.filename, thumbFilename: thumb.filename, mimeType: "image/webp", width: large.width, height: large.height, watermarkVersion: WATERMARK_VERSION };
 }
 
