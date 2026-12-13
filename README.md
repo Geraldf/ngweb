@@ -46,7 +46,7 @@ The production image serves the built website and API from one origin on port 80
 
 All website data (bookings, prices, the gallery and the private original photos) lives in the `media_data` volume on the production VM. Two scripts back it up and restore it; run them as root on the VM.
 
-- `scripts/backup-data.sh` writes a dated archive to `/var/backups/casa-baia` while the site stays online. It deletes archives older than 14 days and copies each new one off the VM to `OFFSITE_DIR` (a mounted NAS share) and/or `RCLONE_REMOTE`. Run it nightly from cron:
+- `scripts/backup-data.sh` writes a dated archive to `/var/backups/casa-baia` while the site stays online. It deletes archives older than 14 days and copies each new one off the VM to `OFFSITE_DIR` (a mounted NAS share) and/or `RCLONE_REMOTE`. If a run fails, for example because the disk is full, it mails the error to `BOOKING_ADMIN_EMAIL` (or `ALERT_EMAIL`) through SMTP2GO. Run it nightly from cron:
 
   ```cron
   30 3 * * * COMPOSE_DIR=/opt/fuchsclan OFFSITE_DIR=/mnt/nas/casa-baia /opt/fuchsclan/scripts/backup-data.sh >> /var/log/casa-baia-backup.log 2>&1

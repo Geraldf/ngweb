@@ -105,7 +105,15 @@ Then schedule it nightly in root's crontab (`sudo crontab -e`):
 30 3 * * * COMPOSE_DIR=/opt/fuchsclan OFFSITE_DIR=/mnt/nas/casa-baia KEEP_DAYS=14 /opt/fuchsclan/scripts/backup-data.sh >> /var/log/casa-baia-backup.log 2>&1
 ```
 
-The script exits with an error, and logs it, when the website container or its volume is missing, the archive is damaged or empty, or `OFFSITE_DIR` is not mounted. Check `/var/log/casa-baia-backup.log` now and then; it warns when no off-site target is set.
+The script exits with an error when the website container or its volume is missing, the disk has too little free space for the archive (it keeps 200 MB free for the website), the archive is damaged or empty, or `OFFSITE_DIR` is not mounted.
+
+On every failure it mails the output of the run through SMTP2GO, using `SMTP2GO_API_KEY` and `BOOKING_CONFIRMATION_FROM` from `.env.production`, the same settings as the booking mails. The mail goes to `BOOKING_ADMIN_EMAIL`; set `ALERT_EMAIL` in the cron line to send it elsewhere, or `ALERT_EMAIL=off` to send none. `curl` must be installed (`apt install -y curl`). To test the mail once, run the script with a directory that is not mounted:
+
+```sh
+sudo OFFSITE_DIR=/mnt/does-not-exist /opt/fuchsclan/scripts/backup-data.sh
+```
+
+Successful runs send no mail. Check `/var/log/casa-baia-backup.log` now and then; it warns when no off-site target is set.
 
 ### Restore
 
