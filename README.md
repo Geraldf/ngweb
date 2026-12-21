@@ -51,7 +51,6 @@ All website data (bookings, prices, the gallery and the private original photos)
   ```cron
   30 3 * * * COMPOSE_DIR=/opt/fuchsclan OFFSITE_DIR=/mnt/nas/casa-baia /opt/fuchsclan/scripts/backup-data.sh >> /var/log/casa-baia-backup.log 2>&1
   ```
-
 - `scripts/restore-data.sh <archive> --yes` saves the current data as a `casa-baia-before-restore-*` archive, then replaces it with the chosen backup and restarts the site.
 
 Setup, settings and the restore steps are in [the deployment runbook](docs/production-deployment.md#backup).
