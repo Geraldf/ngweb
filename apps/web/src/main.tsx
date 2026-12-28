@@ -33,6 +33,7 @@ import ausstattungImage from "./assets/Ausstattung.jpg";
 import badezimmerImage from "./assets/BadeZimmer.jpeg";
 import locationMapImage from "./assets/casa-location-map.png";
 import parkenImage from "./assets/Parken.jpg";
+import { registrationNumbers } from "./property";
 import heroImage from "./assets/frontimage.jpg";
 import gartenImage from "./assets/Garten.jpg";
 import kinderzimmerImage from "./assets/Kinderzimmer.jpg";
@@ -702,10 +703,13 @@ function App() {
   return (
     <>
       <header className="site-header">
-        <a className="brand" href="/#home" aria-label="CASA BAIA SANT ANNA – Startseite">
-          <BrandMark />
-          <span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span>
-        </a>
+        <div className="header-brand">
+          <a className="brand" href="/#home" aria-label="CASA BAIA SANT ANNA – Startseite">
+            <BrandMark />
+            <span className="brand-copy"><strong>CASA BAIA SANT ANNA</strong><small>Sardegna</small></span>
+          </a>
+          {registrationNumbers.length > 0 && <p className="header-registration">{registrationNumbers.map(({ label, value }) => <span key={label}>{label} {value}</span>)}</p>}
+        </div>
         <div className="header-actions">
           <SocialLinks className="header-social" placement="header" />
           {!isImpressum && !isDatenschutz && <a className="header-cta" href="#anfrage" onClick={() => trackEvent("cta_click", { placement: "header" })}>Verfügbarkeit prüfen</a>}
