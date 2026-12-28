@@ -4,9 +4,9 @@
 /** Italian registration numbers; an empty value is not shown anywhere. */
 export const registration = {
   /** Codice Identificativo Nazionale */
-  cin: "",
+  cin: "IT090091C2000R0578",
   /** Identificativo Unico Numerico (Region Sardinia) */
-  iun: "",
+  iun: "R0578",
 };
 
 export const registrationNumbers = [
